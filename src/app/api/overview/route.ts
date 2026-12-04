@@ -83,10 +83,13 @@ export async function GET() {
         where: { expenseDate: { gte: startMonth, lte: now } },
         _sum: { amountCents: true },
       }),
-      prisma.vendorRebate.aggregate({
-        where: { receivedDate: { gte: startMonth, lte: now } },
-        _sum: { amountCents: true },
-      }),
+      prisma.vendorRebate
+        .aggregate({
+          where: { receivedDate: { gte: startMonth, lte: now } },
+          _sum: { amountCents: true },
+        })
+        // Until the VendorRebate table exists, the month simply shows no rebates.
+        .catch(() => ({ _sum: { amountCents: null as number | null } })),
       prisma.bill.aggregate({ where: { status: "OPEN" }, _sum: { subtotalCents: true }, _count: true }),
       prisma.bill.aggregate({
         where: { status: "OPEN", dueDate: { lt: now } },

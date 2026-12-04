@@ -215,7 +215,10 @@ export async function GET(req: NextRequest) {
     if (storeId) rebateWhere.storeId = storeId;
     const rebateRows = limited
       ? []
-      : await prisma.vendorRebate.groupBy({ by: ["vendor"], where: rebateWhere, _sum: { amountCents: true } });
+      : await prisma.vendorRebate
+          .groupBy({ by: ["vendor"], where: rebateWhere, _sum: { amountCents: true } })
+          // Until the VendorRebate table exists, the P&L simply shows no rebates.
+          .catch(() => []);
     const rebatesByVendor = rebateRows
       .map((r) => ({ vendor: r.vendor, amountCents: r._sum.amountCents ?? 0 }))
       .sort((a, b) => b.amountCents - a.amountCents);
