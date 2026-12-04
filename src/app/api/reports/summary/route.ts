@@ -210,6 +210,16 @@ export async function GET(req: NextRequest) {
       amountCents: r._sum.amountCents ?? 0,
       count: r._count._all,
     }));
+    // Vendor rebates received in the same window and store scope — income.
+    const rebateWhere: Prisma.VendorRebateWhereInput = { receivedDate: { gte: from, lte: to } };
+    if (storeId) rebateWhere.storeId = storeId;
+    const rebateRows = limited
+      ? []
+      : await prisma.vendorRebate.groupBy({ by: ["vendor"], where: rebateWhere, _sum: { amountCents: true } });
+    const rebatesByVendor = rebateRows
+      .map((r) => ({ vendor: r.vendor, amountCents: r._sum.amountCents ?? 0 }))
+      .sort((a, b) => b.amountCents - a.amountCents);
+    const rebatesCents = rebatesByVendor.reduce((sum, r) => sum + r.amountCents, 0);
     // Card-processing fee (3% of the ticket total on every card sale) is added
     // below once the card total is known from the sales loop.
 
@@ -435,6 +445,7 @@ export async function GET(req: NextRequest) {
           itemsSold,
           averageSaleCents: 0,
           expensesCents: 0,
+          rebatesCents: 0,
           cardSalesCents: 0,
           cardFeeCents: 0,
           refundsCents: 0,
@@ -443,6 +454,7 @@ export async function GET(req: NextRequest) {
           netProfitCents: 0,
         },
         expensesByCategory: [],
+        rebatesByVendor: [],
         expensesByPaymentMethod: [],
         byStore: [],
         byStaff: myStaffRow,
@@ -477,15 +489,17 @@ export async function GET(req: NextRequest) {
         itemsSold,
         averageSaleCents: saleCount > 0 ? Math.round(grossCents / saleCount) : 0,
         expensesCents,
+        rebatesCents,
         cardSalesCents,
         cardFeeCents: cardFeeCentsTotal,
         refundsCents,
         refundedProfitCents,
         storeCreditOutstandingCents,
         netProfitCents:
-          profitCents - refundedProfitCents - expensesCents - cardFeeCentsTotal,
+          profitCents - refundedProfitCents - expensesCents - cardFeeCentsTotal + rebatesCents,
       },
       expensesByCategory,
+      rebatesByVendor,
       expensesByPaymentMethod,
       byStore: toRows(byStore),
       byStaff: toRows(byStaff),

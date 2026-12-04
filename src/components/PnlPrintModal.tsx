@@ -184,6 +184,20 @@ export function PnlPrintModal({
                   />
                 </Section>
 
+                {t.rebatesCents > 0 && (
+                  <Section title="Other income">
+                    {data!.rebatesByVendor.map((r) => (
+                      <PLLine
+                        key={r.vendor}
+                        label={`Vendor rebate — ${r.vendor}`}
+                        value={signed(r.amountCents)}
+                        muted
+                      />
+                    ))}
+                    <PLLine label="Total vendor rebates" value={signed(t.rebatesCents)} strong rule />
+                  </Section>
+                )}
+
                 <Section title="Operating expenses">
                   {data!.expensesByCategory.length === 0 ? (
                     <PLLine label="None recorded" value={amt(0)} muted />

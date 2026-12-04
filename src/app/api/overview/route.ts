@@ -32,6 +32,7 @@ export async function GET() {
     const [
       monthSales,
       monthExpenseAgg,
+      monthRebateAgg,
       openBillAgg,
       overdueBillAgg,
       openPoCount,
@@ -80,6 +81,10 @@ export async function GET() {
       }),
       prisma.expense.aggregate({
         where: { expenseDate: { gte: startMonth, lte: now } },
+        _sum: { amountCents: true },
+      }),
+      prisma.vendorRebate.aggregate({
+        where: { receivedDate: { gte: startMonth, lte: now } },
         _sum: { amountCents: true },
       }),
       prisma.bill.aggregate({ where: { status: "OPEN" }, _sum: { subtotalCents: true }, _count: true }),
@@ -235,6 +240,7 @@ export async function GET() {
     for (const p of trackedProducts) if ((invByProduct.get(p.id) ?? 0) <= 0) outOfStock += 1;
 
     const monthExpensesCents = monthExpenseAgg._sum.amountCents ?? 0;
+    const monthRebatesCents = monthRebateAgg._sum.amountCents ?? 0;
     const monthCardFeeCents = cardFeeCents(monthCardGrossCents);
 
     // Gross profit is shown for every sale that was rung, then a "Refunded
@@ -263,13 +269,15 @@ export async function GET() {
       month: {
         grossProfitCents: monthGrossProfitCents,
         expensesCents: monthExpensesCents,
+        rebatesCents: monthRebatesCents,
         cardFeeCents: monthCardFeeCents,
         refundedProfitCents: monthRefundedProfitCents,
         netProfitCents:
           monthGrossProfitCents -
           monthRefundedProfitCents -
           monthExpensesCents -
-          monthCardFeeCents,
+          monthCardFeeCents +
+          monthRebatesCents,
         expensesByPaymentMethod: monthExpensesByMethod
           .map((r) => ({
             method: r.paymentMethod,

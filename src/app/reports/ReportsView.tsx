@@ -614,6 +614,18 @@ function ProfitLoss({
           </p>
         )}
 
+        {t.rebatesCents > 0 && (
+          <>
+            <div className="mt-3 pt-1 text-xs font-medium uppercase tracking-wide text-zinc-400">
+              Other income
+            </div>
+            {data.rebatesByVendor.map((r) => (
+              <PLRow key={r.vendor} label={`Vendor rebate — ${r.vendor}`} value={formatMoney(r.amountCents)} indent />
+            ))}
+            <PLRow label="Total vendor rebates" value={formatMoney(t.rebatesCents)} border />
+          </>
+        )}
+
         <div className="mt-3 pt-1 text-xs font-medium uppercase tracking-wide text-zinc-400">
           Operating expenses
         </div>

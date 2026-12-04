@@ -650,6 +650,8 @@ export interface AdminOverview {
     /** Gross profit incl. the profit of sales later refunded this month. */
     grossProfitCents: number;
     expensesCents: number;
+    /** Vendor rebates received this month — income, added to net profit. */
+    rebatesCents: number;
     cardFeeCents: number;
     /** Margin taken back out by refunds — deducted from gross profit. */
     refundedProfitCents: number;
@@ -738,6 +740,8 @@ export interface ReportSummary {
     averageSaleCents: number;
     /** Operating expenses in the period (0 for the cashier view). Excludes card fees. */
     expensesCents: number;
+    /** Vendor rebates received in the period — income (0 for the cashier view). */
+    rebatesCents: number;
     /** Total of card-paid sales in the period. */
     cardSalesCents: number;
     /** 3% card-processing fee on those card sales — tracked on its own. */
@@ -752,11 +756,13 @@ export interface ReportSummary {
     refundedProfitCents: number;
     /** Store credit customers currently hold — a liability (not date-scoped). */
     storeCreditOutstandingCents: number;
-    /** Gross profit minus refunded profit, operating expenses and card fees. */
+    /** Gross profit minus refunded profit, operating expenses and card fees, plus vendor rebates. */
     netProfitCents: number;
   };
   /** Operating expenses grouped by category, largest first. */
   expensesByCategory: { category: string; amountCents: number }[];
+  /** Vendor rebates received, grouped by vendor, largest first. */
+  rebatesByVendor: { vendor: string; amountCents: number }[];
   /** Operating expenses grouped by how they were paid, largest first. */
   expensesByPaymentMethod: { method: string; amountCents: number; count: number }[];
   byStore: ProfitRow[];
@@ -915,4 +921,18 @@ export interface InventoryValuation {
     costCents: number;
     retailCents: number;
   };
+}
+
+/** A rebate a vendor paid us — income on the P&L. */
+export interface VendorRebate {
+  id: string;
+  vendor: string;
+  amountCents: number;
+  /** A whole calendar day (read in UTC). */
+  receivedDate: string;
+  memo: string;
+  storeId: string | null;
+  store: { id: string; name: string } | null;
+  createdBy: { id: string; name: string };
+  createdAt: string;
 }

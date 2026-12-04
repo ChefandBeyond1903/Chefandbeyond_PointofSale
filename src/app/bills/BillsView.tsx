@@ -24,6 +24,7 @@ import { PaidStamp } from "@/components/PaidStamp";
 import { methodLabel } from "@/lib/payments";
 import type { DateRange } from "@/lib/dateRange";
 import { ExpensesPanel } from "./ExpensesPanel";
+import { RebatesPanel } from "./RebatesPanel";
 import type { Bill, Expense, Store } from "@/lib/types";
 
 const FILTERS = ["ALL", "OPEN", "OVERDUE", "PAID"] as const;
@@ -512,6 +513,8 @@ export function BillsView({
       </div>
 
       <ExpensesPanel isAdmin={isAdmin} storeId={isAdmin ? storeId : ""} dateRange={dateRange} />
+
+      <RebatesPanel isAdmin={isAdmin} storeId={isAdmin ? storeId : ""} dateRange={dateRange} />
 
       {openId && (
         <BillDetailModal

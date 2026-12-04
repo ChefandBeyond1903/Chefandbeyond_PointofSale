@@ -116,6 +116,9 @@ export function OverviewView() {
                     negative
                   />
                 ))}
+                {data.month.rebatesCents > 0 && (
+                  <Line label="Vendor rebates (month)" value={formatMoney(data.month.rebatesCents)} />
+                )}
                 <Line label="Card processing fees (3%)" value={`(${formatMoney(data.month.cardFeeCents)})`} negative />
                 <Line label="Net profit (month)" value={formatMoney(data.month.netProfitCents)} strong />
               </div>

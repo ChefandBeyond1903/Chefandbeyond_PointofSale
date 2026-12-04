@@ -49,6 +49,7 @@ model Store {
   inventory         StoreInventory[]
   bills             Bill[]
   expenses          Expense[]
+  vendorRebates     VendorRebate[]
   recurringExpenses RecurringExpense[]
   customers         Customer[]
   quotes            Quote[]
@@ -92,6 +93,7 @@ model User {
   bills              Bill[]
   heldSales          HeldSale[]
   expenses           Expense[]
+  vendorRebates      VendorRebate[]
   recurringExpenses  RecurringExpense[]
   quotesCreated      Quote[]            @relation("QuoteCreatedBy")
   taxOverrideLogs    TaxOverrideLog[]
@@ -1121,4 +1123,27 @@ model PushSubscription {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Money a vendor paid back to us (a volume rebate, buying-group payout, …). It is
+/// income: it shows on the P&L as "Vendor rebates" and adds to net profit.
+model VendorRebate {
+  id           String   @id @default(cuid())
+  vendor       String
+  amountCents  Int
+  // The day the rebate was received (a whole calendar day, like expenseDate).
+  receivedDate DateTime @default(now())
+  // How it arrived and any reference — e.g. "Check #1042", "ACH", "Credit memo".
+  memo         String   @default("")
+
+  storeId String?
+  store   Store?  @relation(fields: [storeId], references: [id])
+
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([receivedDate])
+  @@index([storeId])
 }
