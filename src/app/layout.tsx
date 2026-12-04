@@ -11,6 +11,9 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: "CB POS",
   description: "Retail point-of-sale",
+  // Installed from Safari's "Add to Home Screen": opens full-screen like an app.
+  appleWebApp: { capable: true, title: "CB POS", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 // Lock the zoom so focusing a field on iOS doesn't blow the layout up.

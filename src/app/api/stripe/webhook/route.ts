@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { stripe, stripeConfigured } from "@/lib/stripe";
+import { notifyPayment } from "@/lib/push";
+import { formatMoney } from "@/lib/money";
 
 // Stripe → POS. When a customer pays an invoice through its email "Pay now"
 // button (Checkout), record that payment against the invoice. Only handles
@@ -96,6 +98,22 @@ export async function POST(req: NextRequest) {
           : {}),
       },
     });
+  });
+
+  // Tell the managers' phones. Awaited (the function stops once we respond) but
+  // never throws, so it can't undo or fail the payment recorded above.
+  const info = await prisma.sale
+    .findUnique({
+      where: { id: sale.id },
+      select: { number: true, websiteOrderNumber: true, customerNameSnapshot: true, customerCompanySnapshot: true },
+    })
+    .catch(() => null);
+  const who = info?.customerCompanySnapshot || info?.customerNameSnapshot || "A customer";
+  const label = info?.websiteOrderNumber || (info ? `#${info.number}` : "");
+  await notifyPayment({
+    title: `Payment received: ${formatMoney(amountCents)}`,
+    body: `${who} paid invoice ${label}${settled ? " in full" : " (partial payment)"}.`.replace("  ", " "),
+    url: "/",
   });
   return NextResponse.json({ received: true });
 }

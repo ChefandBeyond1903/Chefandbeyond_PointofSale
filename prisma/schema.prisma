@@ -79,6 +79,8 @@ model User {
   createdBy    User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
   createdUsers User[]  @relation("UserCreatedBy")
 
+  pushSubscriptions PushSubscription[]
+
   sales              Sale[]             @relation("SaleCashier")
   salesCredited      Sale[]             @relation("SaleSalesperson")
   salePayments       SalePayment[]      @relation("SalePaymentCreatedBy")
@@ -1104,4 +1106,19 @@ model PayrollSettings {
   futaWageBaseCents Int    @default(700000)
   employerEin       String @default("")
   updatedAt         DateTime @updatedAt
+}
+
+/// A device (phone / browser) that opted in to payment alerts via web push.
+/// One row per browser subscription; removed when the push service says it's gone.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

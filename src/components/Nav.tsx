@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Role, SessionUser } from "@/lib/types";
 import { api } from "@/lib/client";
 import { GlobalSearch } from "@/components/GlobalSearch";
+import { PaymentAlertsToggle } from "@/components/PaymentAlertsToggle";
 
 const ALL: Role[] = ["CASHIER", "MANAGER", "ADMIN"];
 const STAFF_UP: Role[] = ["MANAGER", "ADMIN"];
@@ -468,6 +469,7 @@ export function Nav({ user }: { user: SessionUser }) {
             </nav>
             <div className="border-t border-zinc-800 px-4 py-3">
               <p className="truncate text-sm font-semibold">{user.name}</p>
+              {(user.role === "MANAGER" || user.role === "ADMIN") && <PaymentAlertsToggle className="mt-1" />}
               <button
                 onClick={logout}
                 disabled={loggingOut}

@@ -14,6 +14,10 @@ const PUBLIC_PATHS = [
   "/api/pay",
   "/pay",
   "/api/stripe/webhook",
+  // The installable-app files must load without a session (the browser fetches
+  // them outside the page's cookies in some cases).
+  "/sw.js",
+  "/manifest.webmanifest",
 ];
 
 // Page sections a plain CASHIER may not open. Enforced here (not just in the
