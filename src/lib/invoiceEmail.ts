@@ -49,6 +49,9 @@ export type EmailCompany = {
 const NAVY = "#1f2a3c";
 const GREEN = "#3d8b2f";
 
+// Shown at the bottom of the invoice email instead of the company record's email.
+export const INVOICE_CONTACT_EMAIL = "sales@chefandbeyond.com";
+
 export const BUSINESS_HOURS = ["Monday - Friday: 9:00 am - 5:00 pm", "Saturday and Sunday by Appointment Only"];
 
 export const esc = (s: string) =>
@@ -116,7 +119,7 @@ export function buildInvoiceEmailHtml(opts: {
   const legalLines = [
     company?.legalName,
     address,
-    company?.email,
+    INVOICE_CONTACT_EMAIL,
     phone,
     company?.website,
   ].filter(Boolean) as string[];
