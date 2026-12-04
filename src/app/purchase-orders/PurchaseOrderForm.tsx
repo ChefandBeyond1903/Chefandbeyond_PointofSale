@@ -9,6 +9,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { Badge } from "@/components/Badge";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
 import { NewVendorModal } from "@/components/NewVendorModal";
+import { SendPurchaseOrderModal } from "@/components/SendPurchaseOrderModal";
 import { PaidStamp } from "@/components/PaidStamp";
 import { usePaymentMethods } from "@/components/PaymentMethodPicker";
 import { methodLabel } from "@/lib/payments";
@@ -163,6 +164,8 @@ export function PurchaseOrderForm({
   const [expError, setExpError] = useState<string | null>(null);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
+  // The saved PO whose email is being previewed before sending.
+  const [previewPo, setPreviewPo] = useState<{ id: string; poNumber: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // ---- form state ----
@@ -631,16 +634,21 @@ export function PurchaseOrderForm({
     setSaving(true);
     setError(null);
     try {
-      const payload = buildPayload(send ? "SENT" : undefined);
-      let savedId = id;
+      // "Preview and send" saves as-is; the PO only becomes SENT once the email actually goes out.
+      const payload = buildPayload(undefined);
+      let saved: { id: string; poNumber: string };
       if (isEdit) {
-        await api(`/api/purchase-orders/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+        const r = await api<{ purchaseOrder: { id: string; poNumber: string } }>(`/api/purchase-orders/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        saved = r.purchaseOrder;
       } else {
-        const r = await api<{ purchaseOrder: { id: string } }>("/api/purchase-orders", {
+        const r = await api<{ purchaseOrder: { id: string; poNumber: string } }>("/api/purchase-orders", {
           method: "POST",
           body: JSON.stringify(payload),
         });
-        savedId = r.purchaseOrder.id;
+        saved = r.purchaseOrder;
         try {
           localStorage.removeItem(DRAFT_KEY);
         } catch {
@@ -648,14 +656,9 @@ export function PurchaseOrderForm({
         }
       }
       if (send) {
-        try {
-          const r = await api<{ to: string[] }>(`/api/purchase-orders/${savedId}/email`, { method: "POST" });
-          alert(`Saved, marked as SENT and emailed to ${r.to.join(", ")}.`);
-        } catch (err) {
-          alert(
-            `Saved and marked as SENT, but the email was not sent: ${err instanceof ApiError ? err.message : "unknown error"}`,
-          );
-        }
+        setPreviewPo(saved);
+        setSaving(false);
+        return;
       }
       router.push("/purchase-orders");
       router.refresh();
@@ -1428,10 +1431,28 @@ export function PurchaseOrderForm({
             {saving ? "Saving…" : "Save"}
           </button>
           <button onClick={() => save(true)} disabled={saving} className="btn-primary">
-            Save and send
+            Preview and send
           </button>
         </div>
       </div>
+      )}
+
+      {previewPo && (
+        <SendPurchaseOrderModal
+          poId={previewPo.id}
+          poNumber={previewPo.poNumber}
+          onClose={(sent) => {
+            const po = previewPo;
+            setPreviewPo(null);
+            if (sent) {
+              router.push("/purchase-orders");
+              router.refresh();
+            } else if (!isEdit) {
+              // The new PO is saved now — keep editing it, not creating another.
+              router.replace(`/purchase-orders/${po.id}`);
+            }
+          }}
+        />
       )}
 
       {quickAddRowKey &&

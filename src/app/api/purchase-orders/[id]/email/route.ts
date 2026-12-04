@@ -1,68 +1,71 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
-import { requireScopedRole, scopeStoreId } from "@/lib/scope";
+import { requireScopedRole } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
 import { sendBrevoEmail, brevoConfigured } from "@/lib/brevo";
-import { buildPurchaseOrderEmailHtml, parseEmailList } from "@/lib/purchaseOrderEmail";
-import { buildPurchaseOrderPdf } from "@/lib/purchaseOrderPdf";
+import { parseEmailList, purchaseOrderEmailHtml } from "@/lib/purchaseOrderEmail";
+import { loadPurchaseOrderMail, purchaseOrderPdfFor } from "@/lib/purchaseOrderMail";
 
 type Params = { params: Promise<{ id: string }> };
 
-// Emails this purchase order to the vendor address saved on it (cc'ing its CC line),
-// with the PO attached as a PDF.
-export async function POST(_req: NextRequest, { params }: Params) {
+const bodySchema = z.object({
+  to: z.string().max(1000),
+  cc: z.string().max(1000).default(""),
+  subject: z.string().trim().min(1, "Enter a subject").max(300),
+  body: z.string().trim().min(1, "The email body can't be empty").max(10000),
+});
+
+// The email's defaults, for the preview before sending: recipients, subject and body.
+export async function GET(_req: NextRequest, { params }: Params) {
   try {
     const actor = await requireScopedRole("CASHIER", "MANAGER", "ADMIN");
     const { id } = await params;
-
-    const po = await prisma.purchaseOrder.findUnique({
-      where: { id },
-      include: {
-        items: { orderBy: { sortOrder: "asc" } },
-        sale: { select: { number: true, websiteOrderNumber: true } },
-      },
+    const m = await loadPurchaseOrderMail(id, actor);
+    return ok({
+      configured: brevoConfigured(),
+      to: m.to.join(", "),
+      cc: m.cc.join(", "),
+      subject: m.subject,
+      body: m.body,
+      attachmentName: m.attachmentName,
+      status: m.po.status,
     });
-    const scoped = scopeStoreId(actor);
-    if (!po || (scoped && po.storeId !== scoped)) throw new HttpError(404, "Purchase order not found");
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+}
 
-    const to = parseEmailList(po.email);
-    if (!to.length) throw new HttpError(400, "Add the vendor's email address on the purchase order first.");
+// Emails the purchase order — with the PO PDF attached — using the recipients,
+// subject and body as edited in the preview, then marks it SENT.
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const actor = await requireScopedRole("CASHIER", "MANAGER", "ADMIN");
+    const { id } = await params;
+    const f = bodySchema.parse(await req.json());
+    const m = await loadPurchaseOrderMail(id, actor);
+
+    const to = parseEmailList(f.to);
+    if (!to.length) throw new HttpError(400, "Enter the vendor's email address.");
     if (!brevoConfigured()) {
       throw new HttpError(503, "Email isn't set up yet — add BREVO_API_KEY and BREVO_SENDER_EMAIL to the server environment.");
     }
 
-    const company = await prisma.company.findUnique({ where: { id: "company" } });
-    // Shipping to anything other than one of our own stores is a drop-ship to a customer.
-    const shipToName = po.shipTo.trim();
-    const isStore = shipToName
-      ? !!(await prisma.store.findFirst({ where: { name: { equals: shipToName, mode: "insensitive" } }, select: { id: true } }))
-      : false;
-    const dropShip = !!shipToName && !isStore;
-
-    const pdf = await buildPurchaseOrderPdf({ ...po, dropShip }, company);
+    const pdf = await purchaseOrderPdfFor(m);
     await sendBrevoEmail({
       to,
-      cc: parseEmailList(po.ccBcc).filter((e) => !to.includes(e)),
-      subject: `Purchase Order ${po.poNumber} from ${company?.name || "Chef and Beyond"}`,
-      html: buildPurchaseOrderEmailHtml({
-        poNumber: po.poNumber,
-        lineCount: po.items.length,
-        unitCount: po.items.reduce((s, it) => s + it.quantity, 0),
-        shipToName,
-        shipToAddress: po.shippingAddress,
-        dropShip,
-        messageToVendor: po.messageToVendor,
-        company,
-      }),
-      attachments: [
-        {
-          name: `${po.poNumber.replace(/[^A-Za-z0-9-]/g, "")}.pdf`,
-          contentBase64: Buffer.from(pdf).toString("base64"),
-        },
-      ],
-      replyTo: company?.email || undefined,
+      cc: parseEmailList(f.cc).filter((e) => !to.includes(e)),
+      subject: f.subject,
+      html: purchaseOrderEmailHtml(f.body),
+      attachments: [{ name: m.attachmentName, contentBase64: Buffer.from(pdf).toString("base64") }],
+      replyTo: m.company?.email || undefined,
     });
+
+    // Only a PO that hasn't progressed gets flipped to SENT.
+    if (m.po.status === "OPEN") {
+      await prisma.purchaseOrder.update({ where: { id }, data: { status: "SENT" } });
+    }
     return ok({ sent: true, to });
   } catch (err) {
     return toErrorResponse(err);

@@ -11,8 +11,8 @@ export function parseEmailList(s: string): string[] {
 
 const oneLine = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(", ");
 
-/** Plain-looking purchase order email; the PO itself rides along as a PDF. */
-export function buildPurchaseOrderEmailHtml(opts: {
+/** The default, editable plain-text body of the purchase order email. */
+export function buildPurchaseOrderEmailText(opts: {
   poNumber: string;
   lineCount: number;
   unitCount: number;
@@ -31,7 +31,7 @@ export function buildPurchaseOrderEmailHtml(opts: {
     : shipTo || "See the attached PO";
 
   const contact = [company?.phone, company?.email].filter(Boolean).join(" · ");
-  const lines = [
+  return [
     "Please find our purchase order attached as a PDF.",
     "",
     "ORDER SUMMARY",
@@ -48,7 +48,10 @@ export function buildPurchaseOrderEmailHtml(opts: {
     "Thank you,",
     "Chef & Beyond Purchasing",
     ...(contact ? [contact] : []),
-  ];
+  ].join("\n");
+}
 
-  return `<!doctype html><html><body style="margin:0;padding:16px;background:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:#1f262b;white-space:pre-wrap;">${esc(lines.join("\n"))}</body></html>`;
+/** Wraps the (possibly edited) plain-text body as the email's HTML. */
+export function purchaseOrderEmailHtml(body: string): string {
+  return `<!doctype html><html><body style="margin:0;padding:16px;background:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:#1f262b;white-space:pre-wrap;">${esc(body)}</body></html>`;
 }
