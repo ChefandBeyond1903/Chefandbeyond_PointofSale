@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import { setVapidDetails, sendNotification } from "web-push";
 import { prisma } from "@/lib/prisma";
 
 // Web push to the devices that opted in to payment alerts.
@@ -37,7 +37,7 @@ async function sendPush(
 ): Promise<number> {
   if (!pushConfigured()) return 0;
   try {
-    webpush.setVapidDetails(
+    setVapidDetails(
       process.env.VAPID_SUBJECT || "mailto:sales@chefandbeyond.com",
       vapidPublicKey(),
       process.env.VAPID_PRIVATE_KEY!,
@@ -47,7 +47,7 @@ async function sendPush(
     await Promise.all(
       subs.map(async (s) => {
         try {
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body);
+          await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body);
         } catch (err) {
           const code = (err as { statusCode?: number }).statusCode;
           if (code === 404 || code === 410) {
