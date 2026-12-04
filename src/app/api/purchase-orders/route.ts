@@ -5,8 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { requireScopedUser, requireScopedRole, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
 import { purchaseOrderBulkDeleteSchema, purchaseOrderFormSchema } from "@/lib/validation";
-import { parseDateInput } from "@/lib/date";
-import { computeSubtotalCents, lineCreateData, defaultPoNumber, assertPoNumberAvailable } from "@/lib/purchaseOrder";
+import { createPurchaseOrderRecord } from "@/lib/purchaseOrder";
 
 export async function GET(req: NextRequest) {
   try {
@@ -62,53 +61,7 @@ export async function POST(req: NextRequest) {
     const user = await requireScopedRole("CASHIER", "MANAGER", "ADMIN");
     const f = purchaseOrderFormSchema.parse(await req.json());
 
-    const poNumber = f.poNumber?.trim() || defaultPoNumber();
-    await assertPoNumberAvailable(poNumber);
-    const subtotalCents = computeSubtotalCents(
-      f.categoryLines,
-      f.itemLines,
-      f.shippingCents,
-      f.dropShipFeeCents,
-      f.taxCents,
-    );
-
-    const po = await prisma.purchaseOrder.create({
-      data: {
-        poNumber,
-        vendor: f.vendor,
-        status: f.status,
-        subtotalCents,
-        shippingCents: f.shippingCents,
-        dropShipFeeCents: f.dropShipFeeCents,
-        taxCents: f.taxCents,
-        storeId: user.storeId ?? null,
-        email: f.email,
-        ccBcc: f.ccBcc,
-        mailingAddress: f.mailingAddress,
-        shipTo: f.shipTo,
-        shippingAddress: f.shippingAddress,
-        poDate: f.poDate ? parseDateInput(f.poDate) : new Date(),
-        dueDate: f.dueDate ? parseDateInput(f.dueDate) : null,
-        terms: f.terms,
-        shipVia: f.shipVia,
-        storeName: f.storeName,
-        permitNumber: f.permitNumber,
-        messageToCustomer: f.messageToCustomer,
-        poRef: f.poRef,
-        salesRep: f.salesRep,
-        mobileNumber: f.mobileNumber,
-        tags: JSON.stringify(f.tags),
-        messageToVendor: f.messageToVendor,
-        memo: f.memo,
-        createdById: user.id,
-        ...lineCreateData(f.categoryLines, f.itemLines),
-      },
-      include: {
-        items: { orderBy: { sortOrder: "asc" } },
-        categoryLines: { orderBy: { sortOrder: "asc" } },
-        createdBy: { select: { id: true, name: true } },
-      },
-    });
+    const po = await createPurchaseOrderRecord(f, { userId: user.id, storeId: user.storeId ?? null });
 
     return ok({ purchaseOrder: po }, 201);
   } catch (err) {

@@ -16,6 +16,8 @@ const PUBLIC_PATHS = [
   "/api/stripe/webhook",
   // The installable-app files must load without a session (the browser fetches
   // them outside the page's cookies in some cases).
+  // The website's order / purchase-order sync — authenticated by its API key.
+  "/api/integrations/website",
   "/sw.js",
   "/manifest.webmanifest",
 ];

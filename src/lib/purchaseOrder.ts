@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
 import { purchaseOrderFormSchema } from "@/lib/validation";
+import { parseDateInput } from "@/lib/date";
 
 type Form = z.infer<typeof purchaseOrderFormSchema>;
 type ItemLine = Form["itemLines"][number];
@@ -136,4 +137,61 @@ export function parseTags(raw: string): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Creates a standalone purchase order from the validated PO form body. Shared by
+ * the PO form (POST /api/purchase-orders) and the website sync.
+ */
+export async function createPurchaseOrderRecord(
+  f: z.infer<typeof purchaseOrderFormSchema>,
+  opts: { userId: string; storeId: string | null; saleId?: string | null },
+) {
+  const poNumber = f.poNumber?.trim() || defaultPoNumber();
+  await assertPoNumberAvailable(poNumber);
+  const subtotalCents = computeSubtotalCents(
+    f.categoryLines,
+    f.itemLines,
+    f.shippingCents,
+    f.dropShipFeeCents,
+    f.taxCents,
+  );
+  return prisma.purchaseOrder.create({
+    data: {
+      poNumber,
+      vendor: f.vendor,
+      status: f.status,
+      subtotalCents,
+      shippingCents: f.shippingCents,
+      dropShipFeeCents: f.dropShipFeeCents,
+      taxCents: f.taxCents,
+      storeId: opts.storeId,
+      saleId: opts.saleId ?? null,
+      email: f.email,
+      ccBcc: f.ccBcc,
+      mailingAddress: f.mailingAddress,
+      shipTo: f.shipTo,
+      shippingAddress: f.shippingAddress,
+      poDate: f.poDate ? parseDateInput(f.poDate) : new Date(),
+      dueDate: f.dueDate ? parseDateInput(f.dueDate) : null,
+      terms: f.terms,
+      shipVia: f.shipVia,
+      storeName: f.storeName,
+      permitNumber: f.permitNumber,
+      messageToCustomer: f.messageToCustomer,
+      poRef: f.poRef,
+      salesRep: f.salesRep,
+      mobileNumber: f.mobileNumber,
+      tags: JSON.stringify(f.tags),
+      messageToVendor: f.messageToVendor,
+      memo: f.memo,
+      createdById: opts.userId,
+      ...lineCreateData(f.categoryLines, f.itemLines),
+    },
+    include: {
+      items: { orderBy: { sortOrder: "asc" } },
+      categoryLines: { orderBy: { sortOrder: "asc" } },
+      createdBy: { select: { id: true, name: true } },
+    },
+  });
 }
