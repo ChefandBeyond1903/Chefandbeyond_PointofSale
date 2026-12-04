@@ -38,16 +38,7 @@ export async function loadPurchaseOrderMail(id: string, actor: Actor) {
     to,
     cc,
     subject: `Purchase Order ${po.poNumber} from ${company?.name || "Chef and Beyond"}`,
-    body: buildPurchaseOrderEmailText({
-      poNumber: po.poNumber,
-      lineCount: po.items.length,
-      unitCount: po.items.reduce((s, it) => s + it.quantity, 0),
-      shipToName,
-      shipToAddress: po.shippingAddress,
-      dropShip,
-      messageToVendor: po.messageToVendor,
-      company,
-    }),
+    body: buildPurchaseOrderEmailText({ senderName: actor.name, company }),
     attachmentName: `${po.poNumber.replace(/[^A-Za-z0-9-]/g, "")}.pdf`,
   };
 }

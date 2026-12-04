@@ -9,44 +9,24 @@ export function parseEmailList(s: string): string[] {
     .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
 }
 
-const oneLine = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(", ");
-
 /** The default, editable plain-text body of the purchase order email. */
-export function buildPurchaseOrderEmailText(opts: {
-  poNumber: string;
-  lineCount: number;
-  unitCount: number;
-  shipToName: string;
-  shipToAddress: string;
-  dropShip: boolean;
-  messageToVendor: string;
-  company: EmailCompany;
-}): string {
-  const { poNumber, lineCount, unitCount, shipToName, shipToAddress, dropShip, messageToVendor, company } = opts;
-  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-
-  const shipTo = [shipToName, oneLine(shipToAddress)].filter(Boolean).join(" — ");
-  const shipLine = dropShip
-    ? `Drop-ship directly to the customer${shipTo ? `: ${shipTo}` : " address on the attached PO"}`
-    : shipTo || "See the attached PO";
-
-  const contact = [company?.phone, company?.email].filter(Boolean).join(" · ");
+export function buildPurchaseOrderEmailText(opts: { senderName: string; company: EmailCompany }): string {
+  const { senderName, company } = opts;
+  const contact = [company?.phone, company?.email].filter(Boolean).join(" | ");
   return [
-    "Please find our purchase order attached as a PDF.",
+    "Please find our order attached. We'd appreciate your help with the following:",
     "",
-    "ORDER SUMMARY",
-    `  - PO number: ${poNumber}`,
-    `  - Items: ${plural(lineCount, "line")} / ${plural(unitCount, "unit")}`,
-    `  - Ship to: ${shipLine}`,
-    ...(messageToVendor.trim() ? ["", "MESSAGE FROM US", ...messageToVendor.trim().split(/\r?\n/).map((l) => `  ${l}`)] : []),
+    "Confirmation of receipt: please reply to confirm you've received this email and our order.",
+    "Stock availability: please confirm the items are in stock, or let us know of any backorders.",
+    "Pricing: please confirm current pricing and let us know of any promotions or discounts that apply.",
+    "Estimated ship date: please send the expected ship date once it's available.",
+    "Tracking information: once the order ships, please send the carrier name and tracking number.",
     "",
-    "PLEASE CONFIRM",
-    "  1. Stock availability and current pricing",
-    "  2. Estimated ship date",
-    "  3. Carrier and tracking number once the order ships",
+    "Thank you for your prompt attention. We look forward to your confirmation.",
     "",
-    "Thank you,",
-    "Chef & Beyond Purchasing",
+    "Best regards,",
+    ...(senderName ? [senderName] : []),
+    company?.name || "Chef and Beyond",
     ...(contact ? [contact] : []),
   ].join("\n");
 }
