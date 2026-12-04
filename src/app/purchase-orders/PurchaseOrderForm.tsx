@@ -632,17 +632,31 @@ export function PurchaseOrderForm({
     setError(null);
     try {
       const payload = buildPayload(send ? "SENT" : undefined);
+      let savedId = id;
       if (isEdit) {
         await api(`/api/purchase-orders/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
       } else {
-        await api("/api/purchase-orders", { method: "POST", body: JSON.stringify(payload) });
+        const r = await api<{ purchaseOrder: { id: string } }>("/api/purchase-orders", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        savedId = r.purchaseOrder.id;
         try {
           localStorage.removeItem(DRAFT_KEY);
         } catch {
           /* ignore */
         }
       }
-      if (send) alert("Saved and marked as SENT. (Email delivery isn't configured yet.)");
+      if (send) {
+        try {
+          const r = await api<{ to: string[] }>(`/api/purchase-orders/${savedId}/email`, { method: "POST" });
+          alert(`Saved, marked as SENT and emailed to ${r.to.join(", ")}.`);
+        } catch (err) {
+          alert(
+            `Saved and marked as SENT, but the email was not sent: ${err instanceof ApiError ? err.message : "unknown error"}`,
+          );
+        }
+      }
       router.push("/purchase-orders");
       router.refresh();
     } catch (err) {
