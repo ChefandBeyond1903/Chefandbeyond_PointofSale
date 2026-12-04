@@ -82,8 +82,10 @@ export function buildInvoiceEmailHtml(opts: {
   logoUrl?: string;
   /** "Pay now" button target — only shown while a balance is owed. */
   payUrl?: string;
+  /** Overrides the big heading (default "Your invoice is ready!"). */
+  heading?: string;
 }): string {
-  const { sale, company, message, logoUrl, payUrl } = opts;
+  const { sale, company, message, logoUrl, payUrl, heading } = opts;
   const storeName = sale.storeNameSnapshot || company?.name || "Chef and Beyond";
   const address = sale.storeAddressSnapshot || company?.address || "";
   const phone = sale.storePhoneSnapshot || company?.phone || "";
@@ -136,7 +138,7 @@ export function buildInvoiceEmailHtml(opts: {
 ${logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(company?.name || "Chef and Beyond")}" width="220" style="display:block;margin:0 auto;max-width:220px;height:auto;border:0;">` : `<div style="font-size:22px;font-weight:700;color:${NAVY};">${esc(storeName)}</div>`}
 </div>
 <div style="padding:8px 32px 28px;text-align:center;">
-<h1 style="margin:18px 0 18px;font-size:26px;line-height:1.2;color:${NAVY};">Your invoice is ready!</h1>
+<h1 style="margin:18px 0 18px;font-size:26px;line-height:1.2;color:${NAVY};">${esc(heading || "Your invoice is ready!")}</h1>
 <div style="background:#f6f8fb;border-radius:12px;padding:20px 16px;">
 <div style="font-size:11px;letter-spacing:1.5px;font-weight:700;color:#8b93a1;">${owing ? "BALANCE DUE" : "PAID IN FULL"}</div>
 <div style="font-size:38px;line-height:1.15;font-weight:800;color:${owing ? NAVY : GREEN};margin-top:4px;">${formatMoney(balance)}</div>

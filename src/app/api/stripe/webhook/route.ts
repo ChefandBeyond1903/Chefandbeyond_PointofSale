@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { stripe, stripeConfigured } from "@/lib/stripe";
 import { notifyPayment } from "@/lib/push";
+import { sendPaidInvoiceEmail } from "@/lib/paidInvoiceEmail";
 import { formatMoney } from "@/lib/money";
 
 // Stripe → POS. When a customer pays an invoice through its email "Pay now"
@@ -115,5 +116,16 @@ export async function POST(req: NextRequest) {
     body: `${who} paid invoice ${label}${settled ? " in full" : " (partial payment)"}.`.replace("  ", " "),
     url: "/",
   });
+
+  // Paid in full: email the customer their invoice again, marked paid with a $0.00
+  // balance (from sales@). Best-effort — it can't undo the payment recorded above.
+  if (settled) {
+    await sendPaidInvoiceEmail({
+      saleId: sale.id,
+      fallbackTo: session.customer_details?.email,
+      paidCents: amountCents,
+      origin: req.nextUrl.origin,
+    });
+  }
   return NextResponse.json({ received: true });
 }
