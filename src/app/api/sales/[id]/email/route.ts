@@ -66,6 +66,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     try {
       await sendBrevoEmail({
         to: [to],
+        bcc: ["sales@chefandbeyond.com"],
         subject,
         html: buildInvoiceEmailHtml({
           sale,

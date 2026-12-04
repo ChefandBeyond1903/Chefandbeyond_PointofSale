@@ -15,6 +15,8 @@ export async function sendBrevoEmail(opts: {
   html: string;
   replyTo?: string;
   cc?: string[];
+  /** Silent copies — never shown to the recipients. */
+  bcc?: string[];
   attachments?: { name: string; contentBase64: string }[];
 }): Promise<void> {
   const apiKey = process.env.BREVO_API_KEY;
@@ -32,6 +34,12 @@ export async function sendBrevoEmail(opts: {
       sender: { email: senderEmail, name: process.env.BREVO_SENDER_NAME || "Chef and Beyond" },
       to: opts.to.map((email) => ({ email })),
       ...(opts.cc?.length ? { cc: opts.cc.map((email) => ({ email })) } : {}),
+      // A bcc that's already a to/cc recipient would be a duplicate — drop it.
+      ...(() => {
+        const seen = new Set([...opts.to, ...(opts.cc ?? [])].map((e) => e.toLowerCase()));
+        const bcc = (opts.bcc ?? []).filter((e) => !seen.has(e.toLowerCase()));
+        return bcc.length ? { bcc: bcc.map((email) => ({ email })) } : {};
+      })(),
       ...(opts.replyTo ? { replyTo: { email: opts.replyTo } } : {}),
       ...(opts.attachments?.length
         ? { attachment: opts.attachments.map((a) => ({ name: a.name, content: a.contentBase64 })) }

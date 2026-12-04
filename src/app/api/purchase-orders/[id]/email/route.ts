@@ -56,6 +56,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     await sendBrevoEmail({
       to,
       cc: parseEmailList(f.cc).filter((e) => !to.includes(e)),
+      bcc: ["purchase@chefandbeyond.com"],
       subject: f.subject,
       html: purchaseOrderEmailHtml(f.body),
       attachments: [{ name: m.attachmentName, contentBase64: Buffer.from(pdf).toString("base64") }],
