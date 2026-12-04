@@ -7,7 +7,10 @@ export type PdfPurchaseOrder = {
   poNumber: string;
   vendor: string;
   poDate: Date;
-  mailingAddress: string;
+  /** From the Vendor record (not the PO's own mailing address, which is ours). */
+  vendorContact: string;
+  vendorAddress: string;
+  vendorPhone: string;
   shipTo: string;
   shippingAddress: string;
   shippingCents: number;
@@ -131,7 +134,12 @@ export async function buildPurchaseOrderPdf(po: PdfPurchaseOrder, company: Email
 
   // Vendor / Ship to boxes.
   const boxW = 252;
-  const vendorLines = [po.vendor, ...po.mailingAddress.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)];
+  const vendorLines = [
+    po.vendor,
+    ...(po.vendorContact.trim() ? [po.vendorContact.trim()] : []),
+    ...po.vendorAddress.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+    ...(po.vendorPhone.trim() ? [`Phone: ${po.vendorPhone.trim()}`] : []),
+  ];
   const shipName = po.shipTo.trim();
   const shipLines = [
     ...(shipName ? [shipName] : []),

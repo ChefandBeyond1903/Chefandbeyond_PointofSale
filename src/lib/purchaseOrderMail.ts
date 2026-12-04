@@ -29,12 +29,23 @@ export async function loadPurchaseOrderMail(id: string, actor: Actor) {
     : false;
   const dropShip = !!shipToName && !isStore;
 
-  const to = parseEmailList(po.email);
+  const vendor = await prisma.vendor.findFirst({
+    where: { name: { equals: po.vendor.trim(), mode: "insensitive" } },
+  });
+
+  // The PO's own email field wins; otherwise the vendor's saved email.
+  const poTo = parseEmailList(po.email);
+  const to = poTo.length ? poTo : parseEmailList(vendor?.email ?? "");
   const cc = parseEmailList(po.ccBcc).filter((e) => !to.includes(e));
   return {
     po,
     company,
     dropShip,
+    vendorInfo: {
+      vendorContact: vendor?.contact ?? "",
+      vendorAddress: vendor?.address ?? "",
+      vendorPhone: vendor?.phone ?? "",
+    },
     to,
     cc,
     subject: `Purchase Order ${po.poNumber} from ${company?.name || "Chef and Beyond"}`,
@@ -44,5 +55,5 @@ export async function loadPurchaseOrderMail(id: string, actor: Actor) {
 }
 
 export async function purchaseOrderPdfFor(m: Awaited<ReturnType<typeof loadPurchaseOrderMail>>) {
-  return buildPurchaseOrderPdf({ ...m.po, dropShip: m.dropShip }, m.company);
+  return buildPurchaseOrderPdf({ ...m.po, ...m.vendorInfo, dropShip: m.dropShip }, m.company);
 }
