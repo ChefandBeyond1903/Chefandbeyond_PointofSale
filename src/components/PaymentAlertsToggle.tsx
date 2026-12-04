@@ -47,7 +47,7 @@ export function PaymentAlertsToggle({ className = "" }: { className?: string }) 
         setState(permission === "denied" ? "denied" : "off");
         return;
       }
-      const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      const { key } = await api<{ key: string }>("/api/push/key");
       if (!key) throw new Error("Alerts aren't set up on the server yet.");
       const reg = await navigator.serviceWorker.ready;
       const sub =

@@ -3,11 +3,16 @@ import webpush from "web-push";
 import { prisma } from "@/lib/prisma";
 
 // Web push to the devices that opted in to payment alerts.
-// NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY — a key pair from `npx web-push generate-vapid-keys`.
+// VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY — a key pair from `npx web-push generate-vapid-keys`.
 // VAPID_SUBJECT — a mailto: or https: contact for the push services.
 
+/** The public half of the key pair (safe to hand to browsers). */
+export function vapidPublicKey(): string {
+  return process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+}
+
 export function pushConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+  return Boolean(vapidPublicKey() && process.env.VAPID_PRIVATE_KEY);
 }
 
 export type PushPayload = { title: string; body: string; url?: string };
@@ -34,7 +39,7 @@ async function sendPush(
   try {
     webpush.setVapidDetails(
       process.env.VAPID_SUBJECT || "mailto:sales@chefandbeyond.com",
-      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
+      vapidPublicKey(),
       process.env.VAPID_PRIVATE_KEY!,
     );
     const subs = await prisma.pushSubscription.findMany({ where });
