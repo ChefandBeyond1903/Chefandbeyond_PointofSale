@@ -1129,6 +1129,9 @@ model PushSubscription {
 /// income: it shows on the P&L as "Vendor rebates" and adds to net profit.
 model VendorRebate {
   id           String   @id @default(cuid())
+  // Who paid it: "VENDOR" (a vendor directly), or a buying group — "STRATA" / "USAFED".
+  source       String   @default("VENDOR")
+  // The vendor's name, or the buying group's label when source is a group.
   vendor       String
   amountCents  Int
   // The day the rebate was received (a whole calendar day, like expenseDate).

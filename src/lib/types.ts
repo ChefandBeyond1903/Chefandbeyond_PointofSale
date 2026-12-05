@@ -762,7 +762,7 @@ export interface ReportSummary {
   /** Operating expenses grouped by category, largest first. */
   expensesByCategory: { category: string; amountCents: number }[];
   /** Vendor rebates received, grouped by vendor, largest first. */
-  rebatesByVendor: { vendor: string; amountCents: number }[];
+  rebatesByVendor: { source: string; vendor: string; amountCents: number }[];
   /** Operating expenses grouped by how they were paid, largest first. */
   expensesByPaymentMethod: { method: string; amountCents: number; count: number }[];
   byStore: ProfitRow[];
@@ -926,6 +926,8 @@ export interface InventoryValuation {
 /** A rebate a vendor paid us — income on the P&L. */
 export interface VendorRebate {
   id: string;
+  /** "VENDOR" (paid directly) or the buying group that paid it — "STRATA" / "USAFED". */
+  source: string;
   vendor: string;
   amountCents: number;
   /** A whole calendar day (read in UTC). */

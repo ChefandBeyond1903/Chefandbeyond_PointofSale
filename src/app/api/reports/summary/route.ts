@@ -216,11 +216,11 @@ export async function GET(req: NextRequest) {
     const rebateRows = limited
       ? []
       : await prisma.vendorRebate
-          .groupBy({ by: ["vendor"], where: rebateWhere, _sum: { amountCents: true } })
+          .groupBy({ by: ["source", "vendor"], where: rebateWhere, _sum: { amountCents: true } })
           // Until the VendorRebate table exists, the P&L simply shows no rebates.
           .catch(() => []);
     const rebatesByVendor = rebateRows
-      .map((r) => ({ vendor: r.vendor, amountCents: r._sum.amountCents ?? 0 }))
+      .map((r) => ({ source: r.source, vendor: r.vendor, amountCents: r._sum.amountCents ?? 0 }))
       .sort((a, b) => b.amountCents - a.amountCents);
     const rebatesCents = rebatesByVendor.reduce((sum, r) => sum + r.amountCents, 0);
     // Card-processing fee (3% of the ticket total on every card sale) is added

@@ -186,14 +186,26 @@ export function PnlPrintModal({
 
                 {t.rebatesCents > 0 && (
                   <Section title="Other income">
-                    {data!.rebatesByVendor.map((r) => (
-                      <PLLine
-                        key={r.vendor}
-                        label={`Vendor rebate — ${r.vendor}`}
-                        value={signed(r.amountCents)}
-                        muted
-                      />
-                    ))}
+                    {data!.rebatesByVendor
+                      .filter((r) => r.source !== "VENDOR")
+                      .map((r) => (
+                        <PLLine
+                          key={r.vendor}
+                          label={`Buying group rebate — ${r.vendor}`}
+                          value={signed(r.amountCents)}
+                          muted
+                        />
+                      ))}
+                    {data!.rebatesByVendor
+                      .filter((r) => r.source === "VENDOR")
+                      .map((r) => (
+                        <PLLine
+                          key={r.vendor}
+                          label={`Vendor rebate — ${r.vendor}`}
+                          value={signed(r.amountCents)}
+                          muted
+                        />
+                      ))}
                     <PLLine label="Total vendor rebates" value={signed(t.rebatesCents)} strong rule />
                   </Section>
                 )}

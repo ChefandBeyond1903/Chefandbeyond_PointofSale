@@ -17,6 +17,8 @@ function todayInput() {
 // 9/1 doesn't display as 8/31 west of UTC.
 const fmtDate = (s: string) => new Date(s).toLocaleDateString(undefined, { timeZone: "UTC" });
 
+type VendorOption = { name: string; strataBuyingGroup?: boolean; usaFedBuyingGroup?: boolean };
+
 /**
  * Record money a vendor paid back to us (a rebate). It's income: it shows on the
  * Profit & Loss under "Vendor rebates" and adds to net profit.
@@ -33,11 +35,12 @@ export function RebatesPanel({
   dateRange?: DateRange | null;
 }) {
   const [rows, setRows] = useState<VendorRebate[]>([]);
-  const [vendors, setVendors] = useState<string[]>([]);
+  const [vendors, setVendors] = useState<VendorOption[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(() => ({
+    source: "VENDOR" as "VENDOR" | "STRATA" | "USAFED",
     vendor: "",
     amountCents: 0,
     receivedDate: todayInput(),
@@ -67,8 +70,8 @@ export function RebatesPanel({
   }, [load]);
 
   useEffect(() => {
-    api<{ vendors: { name: string }[] }>("/api/vendors")
-      .then((r) => setVendors(r.vendors.map((v) => v.name)))
+    api<{ vendors: VendorOption[] }>("/api/vendors")
+      .then((r) => setVendors(r.vendors))
       .catch(() => {});
     if (isAdmin) {
       api<{ stores: Store[] }>("/api/stores?all=1")
@@ -79,7 +82,7 @@ export function RebatesPanel({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.vendor.trim()) {
+    if (form.source === "VENDOR" && !form.vendor.trim()) {
       setError("Choose or type the vendor");
       return;
     }
@@ -93,14 +96,15 @@ export function RebatesPanel({
       await api("/api/rebates", {
         method: "POST",
         body: JSON.stringify({
-          vendor: form.vendor.trim(),
+          source: form.source,
+          vendor: form.source === "VENDOR" ? form.vendor.trim() : "",
           amountCents: form.amountCents,
           receivedDate: form.receivedDate,
           memo: form.memo.trim(),
           ...(isAdmin && form.storeId ? { storeId: form.storeId } : {}),
         }),
       });
-      setForm({ vendor: "", amountCents: 0, receivedDate: todayInput(), memo: "", storeId: "" });
+      setForm({ source: "VENDOR", vendor: "", amountCents: 0, receivedDate: todayInput(), memo: "", storeId: "" });
       load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save the rebate");
@@ -121,11 +125,22 @@ export function RebatesPanel({
 
   const total = rows.reduce((s, r) => s + r.amountCents, 0);
 
+  // A vendor that belongs to a buying group has its rebates listed under the group.
+  const typed = form.source === "VENDOR" ? vendors.find((v) => v.name.toLowerCase() === form.vendor.trim().toLowerCase()) : undefined;
+  const groupHint =
+    typed?.strataBuyingGroup && typed.usaFedBuyingGroup
+      ? `${typed.name} is in both buying groups — choose which group paid this rebate.`
+      : typed?.strataBuyingGroup
+        ? `${typed.name} belongs to the Strata buying group — this will be recorded under Strata buying group.`
+        : typed?.usaFedBuyingGroup
+          ? `${typed.name} belongs to the USA-FED buying group — this will be recorded under USA-FED buying group.`
+          : null;
+
   return (
     <div className="mt-10">
       <datalist id="rebate-vendor-options">
         {vendors.map((v) => (
-          <option key={v} value={v} />
+          <option key={v.name} value={v.name} />
         ))}
       </datalist>
       <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -143,14 +158,26 @@ export function RebatesPanel({
 
       <form onSubmit={submit} className="card mb-4 grid gap-3 p-4 sm:grid-cols-6">
         <div className="sm:col-span-2">
-          <label className="label">Vendor</label>
-          <input
+          <label className="label">Received from</label>
+          <select
             className="input"
-            list="rebate-vendor-options"
-            placeholder="Type or pick a vendor"
-            value={form.vendor}
-            onChange={(e) => setForm({ ...form, vendor: e.target.value })}
-          />
+            value={form.source}
+            onChange={(e) => setForm({ ...form, source: e.target.value as typeof form.source })}
+          >
+            <option value="VENDOR">A vendor, directly</option>
+            <option value="STRATA">Strata buying group</option>
+            <option value="USAFED">USA-FED buying group</option>
+          </select>
+          {form.source === "VENDOR" && (
+            <input
+              className="input mt-2"
+              list="rebate-vendor-options"
+              placeholder="Type or pick the vendor"
+              value={form.vendor}
+              onChange={(e) => setForm({ ...form, vendor: e.target.value })}
+            />
+          )}
+          {groupHint && <p className="mt-1 text-xs text-amber-700">{groupHint}</p>}
         </div>
         <div>
           <label className="label">Amount received</label>
@@ -221,7 +248,14 @@ export function RebatesPanel({
               rows.map((r) => (
                 <tr key={r.id} className="border-t border-zinc-100">
                   <td className="px-3 py-2 whitespace-nowrap">{fmtDate(r.receivedDate)}</td>
-                  <td className="px-3 py-2 font-medium">{r.vendor}</td>
+                  <td className="px-3 py-2 font-medium">
+                    {r.vendor}
+                    {r.source !== "VENDOR" && (
+                      <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-normal uppercase tracking-wide text-zinc-500">
+                        Buying group
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-zinc-500">{r.memo}</td>
                   {isAdmin && <td className="px-3 py-2 text-zinc-500">{r.store?.name ?? "Company-wide"}</td>}
                   <td className="px-3 py-2 text-right font-medium tabular-nums text-green-700">
