@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireScopedRole } from "@/lib/scope";
 import { cardFeeCents } from "@/lib/money";
 import { ok, toErrorResponse } from "@/lib/api";
+import { NOT_A_PL_EXPENSE } from "@/lib/plExpenses";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +81,7 @@ export async function GET() {
         },
       }),
       prisma.expense.aggregate({
-        where: { expenseDate: { gte: startMonth, lte: now } },
+        where: { expenseDate: { gte: startMonth, lte: now }, ...NOT_A_PL_EXPENSE },
         _sum: { amountCents: true },
       }),
       prisma.vendorRebate
@@ -176,7 +177,7 @@ export async function GET() {
       }),
       prisma.expense.groupBy({
         by: ["paymentMethod"],
-        where: { expenseDate: { gte: startMonth, lte: now } },
+        where: { expenseDate: { gte: startMonth, lte: now }, ...NOT_A_PL_EXPENSE },
         _sum: { amountCents: true },
         _count: { _all: true },
       }),

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireScopedRole, scopeStoreId } from "@/lib/scope";
 import { cardFeeCents } from "@/lib/money";
 import { ok, toErrorResponse } from "@/lib/api";
+import { NOT_A_PL_EXPENSE } from "@/lib/plExpenses";
 
 function startOfDay(d: Date): Date {
   const x = new Date(d);
@@ -184,6 +185,7 @@ export async function GET(req: NextRequest) {
     // Operating expenses in the same window and store scope, for the P&L.
     const expenseWhere: Prisma.ExpenseWhereInput = {
       expenseDate: { gte: from, lte: to },
+      ...NOT_A_PL_EXPENSE, // tax payments aren't an operating expense
     };
     if (storeId) expenseWhere.storeId = storeId;
     const [expenseRows, expenseByMethodRows] = limited
