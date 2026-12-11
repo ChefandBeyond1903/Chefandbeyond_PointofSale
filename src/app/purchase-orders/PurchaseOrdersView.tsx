@@ -8,6 +8,8 @@ import { InvoiceModal } from "@/components/InvoiceModal";
 import { BillModal } from "@/components/BillModal";
 import { usePaged } from "@/lib/usePaged";
 import { Pager } from "@/components/Pager";
+import { DateRangePicker } from "@/components/DateRangePicker";
+import type { DateRange } from "@/lib/dateRange";
 import { SearchBox } from "@/components/ListToolbar";
 import { matchesSearch } from "@/lib/search";
 import type { PurchaseOrder, Sale } from "@/lib/types";
@@ -42,6 +44,8 @@ export function PurchaseOrdersView({
   const [pos, setPos] = useState<PurchaseOrder[]>([]);
   const [filter, setFilter] = useState<StatusFilter>("ALL");
   const [q, setQ] = useState("");
+  // Filters on the PO date; null = all time.
+  const [range, setRange] = useState<DateRange | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +61,13 @@ export function PurchaseOrdersView({
     setLoading(true);
     setError(null);
     try {
-      const qs = filter === "ALL" ? "?take=500" : `?status=${filter}&take=500`;
+      const params = new URLSearchParams({ take: "500" });
+      if (filter !== "ALL") params.set("status", filter);
+      if (range) {
+        params.set("from", range.from.toISOString());
+        params.set("to", range.to.toISOString());
+      }
+      const qs = `?${params.toString()}`;
       const res = await api<{ purchaseOrders: PurchaseOrder[] }>(`/api/purchase-orders${qs}`);
       setPos(res.purchaseOrders);
     } catch (err) {
@@ -65,7 +75,7 @@ export function PurchaseOrdersView({
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, range]);
 
   useEffect(() => {
     load();
@@ -178,6 +188,12 @@ export function PurchaseOrdersView({
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">Purchase orders</h1>
         <SearchBox value={q} onChange={setQ} placeholder="Search PO #, vendor, invoice #…" />
+        <DateRangePicker
+          defaultPreset="all"
+          allowAll
+          onChange={(r) => setRange(r)}
+          onClear={() => setRange(null)}
+        />
         <div className="ml-auto flex gap-1 rounded-md bg-zinc-100 p-1 text-sm">
           {STATUSES.map((s) => (
             <button
