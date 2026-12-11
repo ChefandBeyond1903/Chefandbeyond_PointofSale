@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, ApiError } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
 import { formatDateOnly } from "@/lib/date";
+import { RebatePrintModal } from "@/components/RebatePrintModal";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { resolvePreset, type DateRange } from "@/lib/dateRange";
 import type {
@@ -93,18 +94,24 @@ export function PurchasesByVendorReport({ isAdmin }: { isAdmin: boolean }) {
             title="Strata buying group"
             rows={data.strata.rows}
             totals={data.strata.totals}
+            range={range}
+            scopeLabel={data.scope.allStores ? "All stores" : (data.scope.storeName ?? "")}
             emptyLabel="No Strata purchases paid in this period."
           />
           <VendorSection
             title="USA-FED buying group"
             rows={data.usaFed.rows}
             totals={data.usaFed.totals}
+            range={range}
+            scopeLabel={data.scope.allStores ? "All stores" : (data.scope.storeName ?? "")}
             emptyLabel="No USA-FED purchases paid in this period."
           />
           <VendorSection
             title="Other vendors"
             rows={data.other.rows}
             totals={data.other.totals}
+            range={range}
+            scopeLabel={data.scope.allStores ? "All stores" : (data.scope.storeName ?? "")}
             emptyLabel="No other vendors paid in this period."
           />
         </div>
@@ -117,14 +124,19 @@ function VendorSection({
   title,
   rows,
   totals,
+  range,
+  scopeLabel,
   emptyLabel,
 }: {
+  range: DateRange;
+  scopeLabel: string;
   title: string;
   rows: PurchasesByVendorRow[];
   totals: PurchasesByVendorTotals;
   emptyLabel: string;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [printing, setPrinting] = useState(false);
 
   function toggle(vendor: string) {
     setExpanded((cur) => {
@@ -139,10 +151,29 @@ function VendorSection({
     <div className="card overflow-hidden">
       <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
         <h3 className="text-sm font-semibold text-zinc-700">{title}</h3>
-        <span className="text-xs text-zinc-400">
-          {rows.length} vendor{rows.length === 1 ? "" : "s"}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-zinc-400">
+            {rows.length} vendor{rows.length === 1 ? "" : "s"}
+          </span>
+          <button
+            onClick={() => setPrinting(true)}
+            disabled={rows.length === 0}
+            className="btn-secondary h-7 px-2.5 text-xs"
+          >
+            Print
+          </button>
+        </div>
       </div>
+      {printing && (
+        <RebatePrintModal
+          title={title}
+          rows={rows}
+          totals={totals}
+          range={range}
+          scopeLabel={scopeLabel}
+          onClose={() => setPrinting(false)}
+        />
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">

@@ -327,14 +327,18 @@ body {
   }
 
   /* The Profit & Loss statement modal: print just the sheet, full page. */
-  body:has(#pnl-print) * {
+  body:has(#pnl-print) *,
+  body:has(#rebate-print) * {
     visibility: hidden;
   }
   body:has(#pnl-print) #pnl-print,
-  body:has(#pnl-print) #pnl-print * {
+  body:has(#pnl-print) #pnl-print *,
+  body:has(#rebate-print) #rebate-print,
+  body:has(#rebate-print) #rebate-print * {
     visibility: visible;
   }
-  body:has(#pnl-print) #pnl-print {
+  body:has(#pnl-print) #pnl-print,
+  body:has(#rebate-print) #rebate-print {
     position: absolute;
     inset: 0;
     margin: 0;
