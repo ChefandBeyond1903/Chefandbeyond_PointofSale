@@ -80,7 +80,8 @@ export function PurchasesByVendorReport({ isAdmin }: { isAdmin: boolean }) {
           </div>
           <p className="px-1 text-xs text-zinc-400">
             Paid vendor bills only — an open (unpaid) bill isn&apos;t counted, and operating
-            expenses aren&apos;t included. Rebate is a percentage of amount paid, set per vendor
+            expenses aren&apos;t included. Bills fall in the period of their purchase order date
+            (not due or paid date); a bill with no PO uses its bill date. Rebate is a percentage of amount paid, set per vendor
             under Vendors, minus shipping, minimum-order and drop-ship fees, and the cost of any
             item marked &ldquo;exclude from rebate&rdquo; on the product (bills with any of these
             are flagged &ldquo;partial rebate&rdquo; below). Discount saved is each bill&apos;s
@@ -203,6 +204,7 @@ function VendorSection({
                             <tr>
                               <th className="py-1 pl-5">Purchase order</th>
                               <th className="py-1">Bill #</th>
+                              <th className="py-1">PO date</th>
                               <th className="py-1">Due</th>
                               <th className="py-1">Paid</th>
                               <th className="py-1 text-right">Amount</th>
@@ -235,6 +237,7 @@ function VendorSection({
                                     </span>
                                   )}
                                 </td>
+                                <td className="py-1.5 text-zinc-500">{new Date(b.poDate).toLocaleDateString()}</td>
                                 <td className="py-1.5 text-zinc-500">{formatDateOnly(b.dueDate)}</td>
                                 <td className="py-1.5 text-zinc-500">
                                   {b.paidAt ? new Date(b.paidAt).toLocaleDateString() : "—"}

@@ -8,8 +8,10 @@ import { effectiveGroup, rebateBpsFor, type BuyingGroup } from "@/lib/buyingGrou
 
 // What we've actually paid each vendor, grouped by vendor — PAID bills only
 // (an open/unpaid bill isn't money out the door yet), and only real vendor
-// bills, never operating expenses. Grouped into the period by due date (or
-// paid date when there's no due date), not by whenever it actually got paid.
+// bills, never operating expenses. Grouped into the period by the purchase
+// order's date (the vendor figures rebates by ship date, which we don't track,
+// so PO date is the stand-in) — not by due date or paid date. A bill with no
+// PO falls back to its own bill date.
 // Money-sensitive: manager/admin only.
 export async function GET(req: NextRequest) {
   try {
@@ -24,10 +26,8 @@ export async function GET(req: NextRequest) {
     const storeId = user.role === "ADMIN" ? requestedStore : scoped;
     const noStoreAssigned = scoped === "__none__";
 
-    // A bill counts for the period it was DUE, not when it happened to get
-    // paid — a bill due in August that isn't paid until September still
-    // belongs to August's report. Falls back to the paid date for a bill
-    // with no due date at all (e.g. "due on receipt").
+    // A bill counts for the period of its purchase order's date, regardless
+    // of when it was due or paid.
     const where: Prisma.BillWhereInput = { status: "PAID" };
     if (storeId) where.storeId = storeId;
 
@@ -47,7 +47,8 @@ export async function GET(req: NextRequest) {
               earlyPayDiscountBps: true,
               dueDate: true,
               paidAt: true,
-              po: { select: { id: true, poNumber: true } },
+              po: { select: { id: true, poNumber: true, poDate: true } },
+              billDate: true,
               items: {
                 select: {
                   lineCostCents: true,
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const bills = allPaidBills.filter((b) => {
-      const effective = b.dueDate ?? b.paidAt;
+      const effective = b.po?.poDate ?? b.billDate;
       return !!effective && effective >= from && effective <= to;
     });
 
@@ -93,6 +94,7 @@ export async function GET(req: NextRequest) {
           billNumber: string;
           poId: string | null;
           poNumber: string | null;
+          poDate: string;
           dueDate: string | null;
           paidAt: string | null;
           amountCents: number;
@@ -165,6 +167,7 @@ export async function GET(req: NextRequest) {
           billNumber: b.billNumber,
           poId: b.po?.id ?? null,
           poNumber: b.po?.poNumber ?? null,
+          poDate: (b.po?.poDate ?? b.billDate).toISOString(),
           dueDate: b.dueDate?.toISOString() ?? null,
           paidAt: b.paidAt?.toISOString() ?? null,
           amountCents: paid,
@@ -185,7 +188,7 @@ export async function GET(req: NextRequest) {
           billCount: v.billCount,
           paidCents: v.paidCents,
           bills: v.bills.sort((a, b) =>
-            (a.dueDate ?? a.paidAt ?? "").localeCompare(b.dueDate ?? b.paidAt ?? ""),
+            a.poDate.localeCompare(b.poDate),
           ),
           rebateBps,
           rebateCents: Math.round((v.rebateEligibleCents * rebateBps) / 10_000),

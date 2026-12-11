@@ -868,6 +868,7 @@ export interface PurchasesByVendorRow {
     billNumber: string;
     poId: string | null;
     poNumber: string | null;
+    poDate: string;
     dueDate: string | null;
     paidAt: string | null;
     amountCents: number;
