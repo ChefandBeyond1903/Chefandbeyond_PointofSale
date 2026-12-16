@@ -38,17 +38,17 @@ export async function GET(req: NextRequest) {
     // terms, line items, and (when it parses as money) the amount.
     if (q) {
       const or: Prisma.BillWhereInput[] = [
-        { billNumber: { contains: q } },
-        { vendor: { contains: q } },
-        { memo: { contains: q } },
-        { terms: { contains: q } },
-        { po: { poNumber: { contains: q } } },
-        { store: { name: { contains: q } } },
-        { createdBy: { name: { contains: q } } },
+        { billNumber: { contains: q, mode: "insensitive" } },
+        { vendor: { contains: q, mode: "insensitive" } },
+        { memo: { contains: q, mode: "insensitive" } },
+        { terms: { contains: q, mode: "insensitive" } },
+        { po: { poNumber: { contains: q, mode: "insensitive" } } },
+        { store: { name: { contains: q, mode: "insensitive" } } },
+        { createdBy: { name: { contains: q, mode: "insensitive" } } },
         {
           items: {
             some: {
-              OR: [{ nameSnapshot: { contains: q } }, { skuSnapshot: { contains: q } }],
+              OR: [{ nameSnapshot: { contains: q, mode: "insensitive" } }, { skuSnapshot: { contains: q, mode: "insensitive" } }],
             },
           },
         },
