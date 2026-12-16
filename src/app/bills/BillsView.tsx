@@ -22,7 +22,7 @@ import {
 } from "@/components/PaymentMethodPicker";
 import { PaidStamp } from "@/components/PaidStamp";
 import { methodLabel } from "@/lib/payments";
-import type { DateRange } from "@/lib/dateRange";
+import { resolvePreset, type DateRange } from "@/lib/dateRange";
 import { ExpensesPanel } from "./ExpensesPanel";
 import { RebatesPanel } from "./RebatesPanel";
 import type { Bill, Expense, Store } from "@/lib/types";
@@ -149,10 +149,10 @@ export function BillsView({
   const [openExpenseId, setOpenExpenseId] = useState<string | null>(null);
   const [stores, setStores] = useState<Store[]>([]);
   const [storeId, setStoreId] = useState(""); // "" = all stores (admin only)
-  // null = no date filter (every bill, the long-standing default) — set once
-  // the picker below is touched.
-  const [dateRange, setDateRange] = useState<DateRange | null>(null);
-  const [dateLabel, setDateLabel] = useState("");
+  // Defaults to this month; null = no date filter (every bill) — set when
+  // "All time" is picked below.
+  const [dateRange, setDateRange] = useState<DateRange | null>(() => resolvePreset("this_month"));
+  const [dateLabel, setDateLabel] = useState("This month");
   const [paymentMethods] = usePaymentMethods();
 
   useEffect(() => {
@@ -311,7 +311,7 @@ export function BillsView({
             onChange={setFilter}
           />
           <DateRangePicker
-            defaultPreset="all"
+            defaultPreset="this_month"
             allowAll
             onChange={(r, l) => {
               setDateRange(r);
