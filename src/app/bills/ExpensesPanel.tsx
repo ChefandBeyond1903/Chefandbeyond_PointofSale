@@ -223,7 +223,7 @@ export function ExpensesPanel({
       expenseDate: r.expenseDate ? r.expenseDate.slice(0, 10) : todayInput(),
       memo: r.memo,
       status: r.status,
-      paymentMethod: r.paymentMethod || "CASH",
+      paymentMethod: r.status === "UNPAID" ? "USBANK_6118" : r.paymentMethod || "USBANK_6118",
       storeId: r.storeId ?? "",
     });
   }
