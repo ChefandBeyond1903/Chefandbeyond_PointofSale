@@ -504,6 +504,8 @@ export const salePaymentSchema = z.object({
 // Edit an invoice's note, bill-to details and credited salesperson (does not
 // touch line items / money).
 export const saleEditSchema = z.object({
+  // Admin only: renumber the invoice (must be unused — Sale.number is unique).
+  number: z.number().int().min(1).max(2_000_000_000).optional(),
   note: z.string().trim().max(2000).optional(),
   customerNameSnapshot: z.string().trim().max(200).optional(),
   customerCompanySnapshot: z.string().trim().max(200).optional(),

@@ -109,6 +109,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       if (!cur || (scoped && cur.storeId !== scoped)) throw new HttpError(404, "Invoice not found");
       const fields = saleEditSchema.parse(raw);
 
+      if (fields.number !== undefined) {
+        if (fields.number === cur.number) {
+          delete fields.number;
+        } else {
+          if (editor.role !== "ADMIN") throw new HttpError(403, "Only an admin can change an invoice number.");
+          const taken = await prisma.sale.findUnique({ where: { number: fields.number }, select: { id: true } });
+          if (taken) throw new HttpError(400, `Invoice #${fields.number} is already in use — pick a different number.`);
+        }
+      }
+
       // A reassigned salesperson must be an active user — in the editor's store
       // unless the editor is an admin (who may credit anyone).
       if (fields.salespersonId !== undefined) {

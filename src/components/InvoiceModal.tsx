@@ -110,6 +110,7 @@ export function InvoiceModal({
   const [editBusy, setEditBusy] = useState(false);
   const [salespeople, setSalespeople] = useState<Person[]>([]);
   const [edit, setEdit] = useState({
+    number: "",
     customerCompanySnapshot: "",
     customerNameSnapshot: "",
     customerEmailSnapshot: "",
@@ -131,6 +132,7 @@ export function InvoiceModal({
     if (!detail) return;
     const s = detail.sale;
     setEdit({
+      number: String(s.number ?? ""),
       customerCompanySnapshot: s.customerCompanySnapshot ?? "",
       customerNameSnapshot: s.customerNameSnapshot ?? "",
       customerEmailSnapshot: s.customerEmailSnapshot ?? "",
@@ -279,8 +281,12 @@ export function InvoiceModal({
     setEditBusy(true);
     setErr(null);
     try {
-      const { salespersonId, ...rest } = edit;
+      const { salespersonId, number: numberText, ...rest } = edit;
       const payload: Record<string, unknown> = salespersonId ? { ...rest, salespersonId } : rest;
+      const newNumber = parseInt(numberText.trim(), 10);
+      if (isAdmin && Number.isInteger(newNumber) && newNumber > 0 && newNumber !== sale?.number) {
+        payload.number = newNumber;
+      }
       if (itemsTouched) {
         payload.items = editItems.map((l) => ({
           productId: l.productId,
@@ -677,6 +683,16 @@ export function InvoiceModal({
               <div className="mb-4 rounded-md border border-zinc-300 bg-zinc-50 p-3">
                 <p className="mb-2 text-sm font-medium">Edit invoice</p>
                 <div className="grid gap-2 sm:grid-cols-2">
+                  {isAdmin && (
+                    <input
+                      className="input h-8 sm:col-span-2"
+                      inputMode="numeric"
+                      placeholder="Invoice #"
+                      title="Invoice number (admin only) — must not be used by another invoice"
+                      value={edit.number}
+                      onChange={(e) => setEdit({ ...edit, number: e.target.value.replace(/\D/g, "") })}
+                    />
+                  )}
                   <input
                     className="input h-8"
                     placeholder="Company"
