@@ -81,7 +81,7 @@ export function BillModal({
   const [stores, setStores] = useState<Store[]>([]);
   const [storeId, setStoreId] = useState("");
 
-  const [billNumber, setBillNumber] = useState("");
+  const [billNumber, setBillNumber] = useState("TBD");
   const [billDate, setBillDate] = useState(todayISO());
   const [terms, setTerms] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -209,7 +209,7 @@ export function BillModal({
     try {
       const key = draftKey(poId);
       const hasContent =
-        billNumber.trim() !== "" ||
+        (billNumber.trim() !== "" && billNumber.trim() !== "TBD") ||
         memo.trim() !== "" ||
         lines.some((l) => (parseInt(l.now || "0", 10) || 0) > 0);
       if (!hasContent) {
@@ -282,7 +282,7 @@ export function BillModal({
         body: JSON.stringify({
           recordBill: true,
           receiveItems: true,
-          billNumber: billNumber.trim(),
+          billNumber: billNumber.trim() || "TBD",
           billDate,
           dueDate: dueDate || null,
           terms,
@@ -315,7 +315,7 @@ export function BillModal({
           <>
             <div className="mb-1 flex items-center justify-between">
               <h2 className="text-lg font-semibold">
-                Copy to bill · <span className="font-mono">{po.poNumber}</span>
+                Receive & bill · <span className="font-mono">{po.poNumber}</span>
               </h2>
               <button onClick={onClose} className="btn-ghost px-2 py-1 text-sm">
                 ✕
@@ -395,7 +395,7 @@ export function BillModal({
                 <label className="label">Bill no.</label>
                 <input
                   className="input"
-                  placeholder="Vendor invoice #"
+                  placeholder="TBD"
                   value={billNumber}
                   onChange={(e) => setBillNumber(e.target.value)}
                 />

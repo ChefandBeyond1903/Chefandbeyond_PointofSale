@@ -376,7 +376,7 @@ export function PurchaseOrdersView({
                           }}
                           className="btn-secondary h-7 text-xs"
                         >
-                          Copy to bill
+                          Receive
                         </button>
                       )}
                     {isAdmin && (
