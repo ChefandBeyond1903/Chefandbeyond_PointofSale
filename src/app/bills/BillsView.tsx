@@ -559,7 +559,7 @@ function ExpenseDetailModal({
     amountCents: expense.amountCents,
     expenseDate: expense.expenseDate.slice(0, 10),
     memo: expense.memo,
-    paymentMethod: expense.paymentMethod,
+    paymentMethod: expense.status === "UNPAID" ? "USBANK_6118" : expense.paymentMethod,
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

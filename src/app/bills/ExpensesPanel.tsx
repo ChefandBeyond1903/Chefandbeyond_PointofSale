@@ -70,7 +70,7 @@ export function ExpensesPanel({
     expenseDate: "",
     memo: "",
     status: "PAID" as "PAID" | "UNPAID",
-    paymentMethod: "CASH",
+    paymentMethod: "USBANK_6118",
     storeId: "",
   });
 
@@ -192,7 +192,7 @@ export function ExpensesPanel({
         expenseDate: todayInput(),
         memo: "",
         status: "PAID",
-        paymentMethod: "CASH",
+        paymentMethod: "USBANK_6118",
         storeId: "",
       });
       load();
@@ -622,7 +622,7 @@ const emptyRecurForm = (): RecurForm => ({
   amountCents: 0,
   memo: "",
   status: "PAID",
-  paymentMethod: "CASH",
+  paymentMethod: "USBANK_6118",
   frequency: "MONTHLY",
   nextDate: recurTodayISO(),
   storeId: "",
