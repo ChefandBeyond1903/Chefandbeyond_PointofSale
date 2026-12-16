@@ -5,7 +5,8 @@ import { requireScopedUser, requireScopedRole, scopeStoreId } from "@/lib/scope"
 import { salePaymentSchema, saleEditSchema } from "@/lib/validation";
 import { computeSale, type PricedInput } from "@/lib/sale";
 import { formatMoney, taxOn } from "@/lib/money";
-import { parseEventDate } from "@/lib/date";
+import { parseDateInput, parseEventDate } from "@/lib/date";
+import { dueDateFromTerms } from "@/lib/terms";
 import { ok, toErrorResponse } from "@/lib/api";
 import { verifyPaidIntent } from "@/lib/terminal";
 
@@ -103,6 +104,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           amountPaidCents: true,
           refundedCents: true,
           paidAt: true,
+          createdAt: true,
+          dueDate: true,
+          termsSnapshot: true,
           items: { select: { productId: true, quantity: true } },
         },
       });
@@ -135,7 +139,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
       const data: Record<string, unknown> = {};
       for (const k of Object.keys(fields) as (keyof typeof fields)[]) {
-        if (k === "items") continue;
+        if (k === "items" || k === "saleDate") continue;
         if (fields[k] !== undefined) data[k] = fields[k];
       }
 
@@ -144,6 +148,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         (cur.status === "REFUNDED" || cur.status === "VOIDED")
       ) {
         throw new HttpError(400, `Can't edit items or shipping on a ${cur.status.toLowerCase()} invoice.`);
+      }
+
+      if (fields.saleDate !== undefined) {
+        if (editor.role !== "ADMIN") throw new HttpError(403, "Only an admin can change an invoice date.");
+        const newDate = parseDateInput(fields.saleDate);
+        data.createdAt = newDate;
+        // A sale rung up and paid in one go carries its payment date with it, so
+        // revenue lands on the new day; an invoice paid later keeps its paidAt.
+        if (cur.paidAt && cur.paidAt.getTime() === cur.createdAt.getTime()) data.paidAt = newDate;
+        if (cur.dueDate && cur.termsSnapshot) {
+          const due = dueDateFromTerms(newDate, cur.termsSnapshot);
+          if (due) data.dueDate = due;
+        }
       }
 
       let itemsCreate: Record<string, unknown>[] | null = null;

@@ -50,6 +50,11 @@ type Pick = {
  * order per vendor, choosing which line items and quantities go on it.
  * `onChanged` fires whenever a PO is created / updated / deleted here.
  */
+// The invoice date as the YYYY-MM-DD it shows in Central time (matches how it is displayed).
+function invoiceDateInput(d: string | Date): string {
+  return new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+}
+
 export function InvoiceModal({
   saleId,
   onClose,
@@ -111,6 +116,7 @@ export function InvoiceModal({
   const [salespeople, setSalespeople] = useState<Person[]>([]);
   const [edit, setEdit] = useState({
     number: "",
+    saleDate: "",
     customerCompanySnapshot: "",
     customerNameSnapshot: "",
     customerEmailSnapshot: "",
@@ -133,6 +139,7 @@ export function InvoiceModal({
     const s = detail.sale;
     setEdit({
       number: String(s.number ?? ""),
+      saleDate: invoiceDateInput(s.createdAt),
       customerCompanySnapshot: s.customerCompanySnapshot ?? "",
       customerNameSnapshot: s.customerNameSnapshot ?? "",
       customerEmailSnapshot: s.customerEmailSnapshot ?? "",
@@ -281,11 +288,14 @@ export function InvoiceModal({
     setEditBusy(true);
     setErr(null);
     try {
-      const { salespersonId, number: numberText, ...rest } = edit;
+      const { salespersonId, number: numberText, saleDate, ...rest } = edit;
       const payload: Record<string, unknown> = salespersonId ? { ...rest, salespersonId } : rest;
       const newNumber = parseInt(numberText.trim(), 10);
       if (isAdmin && Number.isInteger(newNumber) && newNumber > 0 && newNumber !== sale?.number) {
         payload.number = newNumber;
+      }
+      if (isAdmin && saleDate && sale && saleDate !== invoiceDateInput(sale.createdAt)) {
+        payload.saleDate = saleDate;
       }
       if (itemsTouched) {
         payload.items = editItems.map((l) => ({
@@ -691,6 +701,15 @@ export function InvoiceModal({
                       title="Invoice number (admin only) — must not be used by another invoice"
                       value={edit.number}
                       onChange={(e) => setEdit({ ...edit, number: e.target.value.replace(/\D/g, "") })}
+                    />
+                  )}
+                  {isAdmin && (
+                    <input
+                      type="date"
+                      className="input h-8 sm:col-span-2"
+                      title="Invoice date (admin only)"
+                      value={edit.saleDate}
+                      onChange={(e) => setEdit({ ...edit, saleDate: e.target.value })}
                     />
                   )}
                   <input
