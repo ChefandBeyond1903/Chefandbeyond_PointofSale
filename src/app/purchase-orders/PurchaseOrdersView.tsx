@@ -42,7 +42,7 @@ export function PurchaseOrdersView({
 }) {
   const router = useRouter();
   const [pos, setPos] = useState<PurchaseOrder[]>([]);
-  const [filter, setFilter] = useState<StatusFilter>("ALL");
+  const [filter, setFilter] = useState<StatusFilter>("OPEN");
   const [q, setQ] = useState("");
   // Filters on the PO date; null = all time.
   const [range, setRange] = useState<DateRange | null>(null);
