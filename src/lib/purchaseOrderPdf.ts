@@ -16,6 +16,10 @@ export type PdfPurchaseOrder = {
   shippingCents: number;
   dropShipFeeCents: number;
   taxCents: number;
+  minOrderFeeCents?: number;
+  processingFeeCents?: number;
+  earlyPayDiscountBps?: number;
+  vendorCreditCents?: number;
   messageToVendor: string;
   items: {
     quantity: number;
@@ -199,11 +203,20 @@ export async function buildPurchaseOrderPdf(po: PdfPurchaseOrder, company: Email
 
   // Totals (right) with the message to the vendor alongside (left).
   const itemsTotal = po.items.reduce((s, it) => s + it.lineCostCents, 0);
-  const total = itemsTotal + po.shippingCents + po.dropShipFeeCents + po.taxCents;
+  const minOrderFee = po.minOrderFeeCents ?? 0;
+  const processingFee = po.processingFeeCents ?? 0;
+  const discount = Math.round((itemsTotal * (po.earlyPayDiscountBps ?? 0)) / 10_000);
+  const credit = po.vendorCreditCents ?? 0;
+  const total =
+    itemsTotal + po.shippingCents + po.dropShipFeeCents + po.taxCents + minOrderFee + processingFee - discount - credit;
   const extras: [string, number][] = [];
   if (po.shippingCents > 0) extras.push(["SHIPPING", po.shippingCents]);
   if (po.dropShipFeeCents > 0) extras.push(["DROP-SHIP FEE", po.dropShipFeeCents]);
+  if (minOrderFee > 0) extras.push(["MINIMUM ORDER FEE", minOrderFee]);
+  if (processingFee > 0) extras.push(["PROCESSING FEE", processingFee]);
   if (po.taxCents > 0) extras.push(["TAX", po.taxCents]);
+  if (discount > 0) extras.push(["EARLY-PAY DISCOUNT", -discount]);
+  if (credit > 0) extras.push(["VENDOR CREDIT", -credit]);
 
   const msgLines = po.messageToVendor.trim() ? wrap(po.messageToVendor.trim(), font, 8.5, 330) : [];
   const totalsH = 14 + extras.length * 14 + 8 + 14 + 6;

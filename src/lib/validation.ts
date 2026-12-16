@@ -727,6 +727,11 @@ export const purchaseOrderFormSchema = z.object({
   shippingCents: z.number().int().min(0).default(0),
   dropShipFeeCents: z.number().int().min(0).default(0),
   taxCents: z.number().int().min(0).default(0),
+  minOrderFeeCents: z.number().int().min(0).default(0),
+  processingFeeBps: z.number().int().min(0).max(10_000).default(0),
+  processingFeeCents: z.number().int().min(0).default(0),
+  earlyPayDiscountBps: z.number().int().min(0).max(10_000).default(0),
+  vendorCreditCents: z.number().int().min(0).default(0),
   categoryLines: z.array(poCategoryLineSchema).default([]),
   itemLines: z.array(poItemLineSchema).default([]),
 });
@@ -759,6 +764,11 @@ export const purchaseOrderPatchSchema = z.object({
   shippingCents: z.number().int().min(0).optional(),
   dropShipFeeCents: z.number().int().min(0).optional(),
   taxCents: z.number().int().min(0).optional(),
+  minOrderFeeCents: z.number().int().min(0).optional(),
+  processingFeeBps: z.number().int().min(0).max(10_000).optional(),
+  processingFeeCents: z.number().int().min(0).optional(),
+  earlyPayDiscountBps: z.number().int().min(0).max(10_000).optional(),
+  vendorCreditCents: z.number().int().min(0).optional(),
   categoryLines: z.array(poCategoryLineSchema).optional(),
   itemLines: z.array(poItemLineSchema).optional(),
 });

@@ -5,7 +5,7 @@ import { api, ApiError } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
 import { MoneyInput } from "@/components/MoneyInput";
 import { BillAdjustments, type BillAdjustmentValues } from "@/components/BillAdjustments";
-import { earlyPayDiscountCents } from "@/lib/billFees";
+import { earlyPayDiscountCents, processingFeePctCents } from "@/lib/billFees";
 import { BILL_TERMS, dueDateFromTerms } from "@/lib/terms";
 import type { PurchaseOrder, SessionUser, Store } from "@/lib/types";
 
@@ -112,13 +112,27 @@ export function BillModal({
       setStoreId(purchaseOrder.storeId ?? "");
       // The PO's shipping and drop-ship fee belong on its first bill; pre-fill
       // them there (editable) so they're booked once as operating expenses.
-      if ((purchaseOrder.bills?.length ?? 0) === 0) {
-        setAdj((a) => ({
-          ...a,
-          shippingCents: purchaseOrder.shippingCents ?? 0,
-          dropShipFeeCents: purchaseOrder.dropShipFeeCents ?? 0,
-        }));
-      }
+      // The same goes for the minimum-order fee, flat processing fee and
+      // vendor credit entered on the PO; the percentage-based ones (processing
+      // fee %, early-pay discount %) apply to every bill's own items.
+      const firstBill = (purchaseOrder.bills?.length ?? 0) === 0;
+      setAdj((a) => ({
+        ...a,
+        ...(firstBill
+          ? {
+              shippingCents: purchaseOrder.shippingCents ?? 0,
+              minOrderFeeCents: purchaseOrder.minOrderFeeCents ?? 0,
+              dropShipFeeCents: purchaseOrder.dropShipFeeCents ?? 0,
+              vendorCreditCents: purchaseOrder.vendorCreditCents ?? 0,
+            }
+          : {}),
+        processingFeeBps: purchaseOrder.processingFeeBps ?? 0,
+        processingFeeCents:
+          firstBill || (purchaseOrder.processingFeeBps ?? 0) > 0
+            ? (purchaseOrder.processingFeeCents ?? 0)
+            : 0,
+        earlyPayDiscountBps: purchaseOrder.earlyPayDiscountBps ?? 0,
+      }));
       // Carry the PO's own date and due date over automatically — a vendor
       // bill is naturally dated to when the order was placed / due, not to
       // whenever someone happens to get around to copying it to a bill.
@@ -248,6 +262,11 @@ export function BillModal({
   }
 
   const itemsTotal = lines.reduce((s, l) => s + (parseInt(l.now || "0", 10) || 0) * l.costCents, 0);
+  // A percentage processing fee follows the items actually being received.
+  const effAdj: BillAdjustmentValues =
+    adj.processingFeeBps > 0
+      ? { ...adj, processingFeeCents: processingFeePctCents(itemsTotal, adj.processingFeeBps) }
+      : adj;
   // Tax and any "other cost" expenses logged on the PO are one-time charges —
   // the first bill against this PO picks them up automatically; a later bill
   // doesn't repeat them. (Shipping / drop-ship are in the fee inputs below.)
@@ -256,9 +275,9 @@ export function BillModal({
     (po?.taxCents ?? 0) + (po?.expenses?.reduce((s, e) => s + e.amountCents, 0) ?? 0);
   const extraChargesCents = isFirstBill ? poExtraChargesCents : 0;
   const feesCents =
-    adj.shippingCents + adj.minOrderFeeCents + adj.dropShipFeeCents + adj.processingFeeCents;
-  const discountCents = earlyPayDiscountCents(itemsTotal, adj.earlyPayDiscountBps);
-  const creditCents = adj.vendorCreditCents;
+    effAdj.shippingCents + effAdj.minOrderFeeCents + effAdj.dropShipFeeCents + effAdj.processingFeeCents;
+  const discountCents = earlyPayDiscountCents(itemsTotal, effAdj.earlyPayDiscountBps);
+  const creditCents = effAdj.vendorCreditCents;
   const total = itemsTotal + extraChargesCents + feesCents - discountCents - creditCents;
   const hasBreakdown = extraChargesCents + feesCents + discountCents + creditCents > 0;
 
@@ -287,7 +306,7 @@ export function BillModal({
           dueDate: dueDate || null,
           terms,
           memo: memo.trim(),
-          ...adj,
+          ...effAdj,
           ...(isAdmin && storeId ? { storeId } : {}),
           lines: payload,
         }),
@@ -565,7 +584,7 @@ export function BillModal({
               </div>
             )}
 
-            <BillAdjustments values={adj} onChange={setAdj} itemsCents={itemsTotal} />
+            <BillAdjustments values={effAdj} onChange={setAdj} itemsCents={itemsTotal} />
 
             <div className="mt-4">
               <label className="label">Memo</label>

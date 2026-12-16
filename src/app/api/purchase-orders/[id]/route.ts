@@ -79,6 +79,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (f.shippingCents !== undefined) data.shippingCents = f.shippingCents;
     if (f.dropShipFeeCents !== undefined) data.dropShipFeeCents = f.dropShipFeeCents;
     if (f.taxCents !== undefined) data.taxCents = f.taxCents;
+    if (f.minOrderFeeCents !== undefined) data.minOrderFeeCents = f.minOrderFeeCents;
+    if (f.processingFeeBps !== undefined) data.processingFeeBps = f.processingFeeBps;
+    if (f.processingFeeCents !== undefined) data.processingFeeCents = f.processingFeeCents;
+    if (f.earlyPayDiscountBps !== undefined) data.earlyPayDiscountBps = f.earlyPayDiscountBps;
+    if (f.vendorCreditCents !== undefined) data.vendorCreditCents = f.vendorCreditCents;
     if (f.poDate !== undefined) data.poDate = f.poDate ? parseDateInput(f.poDate) : new Date();
     if (f.dueDate !== undefined) data.dueDate = f.dueDate ? parseDateInput(f.dueDate) : null;
 
@@ -89,7 +94,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       replacingLines ||
       f.shippingCents !== undefined ||
       f.dropShipFeeCents !== undefined ||
-      f.taxCents !== undefined;
+      f.taxCents !== undefined ||
+      f.minOrderFeeCents !== undefined ||
+      f.processingFeeCents !== undefined ||
+      f.earlyPayDiscountBps !== undefined ||
+      f.vendorCreditCents !== undefined;
 
     const po = await prisma.$transaction(async (tx) => {
       if (recompute) {
@@ -137,7 +146,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         // Plus any operating expenses logged against this PO's "other cost" form.
         const expensesCents = current.expenses.reduce((s, e) => s + e.amountCents, 0);
         data.subtotalCents =
-          computeSubtotalCents(catLines, itemLines, shippingCents, dropShipFeeCents, taxCents) +
+          computeSubtotalCents(catLines, itemLines, shippingCents, dropShipFeeCents, taxCents, {
+            minOrderFeeCents: f.minOrderFeeCents ?? current.minOrderFeeCents,
+            processingFeeCents: f.processingFeeCents ?? current.processingFeeCents,
+            earlyPayDiscountBps: f.earlyPayDiscountBps ?? current.earlyPayDiscountBps,
+            vendorCreditCents: f.vendorCreditCents ?? current.vendorCreditCents,
+          }) +
           expensesCents;
       }
 

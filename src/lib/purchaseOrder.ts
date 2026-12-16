@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
 import { purchaseOrderFormSchema } from "@/lib/validation";
 import { parseDateInput } from "@/lib/date";
+import { earlyPayDiscountCents } from "@/lib/billFees";
 
 type Form = z.infer<typeof purchaseOrderFormSchema>;
 type ItemLine = Form["itemLines"][number];
@@ -58,16 +59,30 @@ export function itemAmountCents(l: Pick<ItemLine, "quantity" | "rateCents">): nu
   return Math.round(l.quantity * l.rateCents);
 }
 
+/** The bill-style extras a PO carries: fees add to the total, discount/credit reduce it. */
+export type PoAdjustments = {
+  minOrderFeeCents?: number;
+  processingFeeCents?: number;
+  earlyPayDiscountBps?: number;
+  vendorCreditCents?: number;
+};
+
 export function computeSubtotalCents(
   categoryLines: CategoryLine[],
   itemLines: ItemLine[],
   shippingCents = 0,
   dropShipFeeCents = 0,
   taxCents = 0,
+  adj: PoAdjustments = {},
 ): number {
   const cat = categoryLines.reduce((s, l) => s + l.amountCents, 0);
   const item = itemLines.reduce((s, l) => s + itemAmountCents(l), 0);
-  return cat + item + shippingCents + dropShipFeeCents + taxCents;
+  const discount = earlyPayDiscountCents(item, adj.earlyPayDiscountBps ?? 0);
+  return (
+    cat + item + shippingCents + dropShipFeeCents + taxCents +
+    (adj.minOrderFeeCents ?? 0) + (adj.processingFeeCents ?? 0) -
+    discount - (adj.vendorCreditCents ?? 0)
+  );
 }
 
 /** Nested `create` payloads for the two line tables. */
@@ -116,6 +131,10 @@ export async function recomputePoSubtotalCents(
       shippingCents: true,
       dropShipFeeCents: true,
       taxCents: true,
+      minOrderFeeCents: true,
+      processingFeeCents: true,
+      earlyPayDiscountBps: true,
+      vendorCreditCents: true,
       items: { select: { lineCostCents: true } },
       categoryLines: { select: { amountCents: true } },
       expenses: { select: { amountCents: true } },
@@ -126,7 +145,9 @@ export async function recomputePoSubtotalCents(
   const catSum = po.categoryLines.reduce((s, l) => s + l.amountCents, 0);
   const expensesSum = po.expenses.reduce((s, e) => s + e.amountCents, 0);
   const subtotalCents =
-    itemsSum + catSum + po.shippingCents + po.dropShipFeeCents + po.taxCents + expensesSum;
+    itemsSum + catSum + po.shippingCents + po.dropShipFeeCents + po.taxCents + expensesSum +
+    po.minOrderFeeCents + po.processingFeeCents -
+    earlyPayDiscountCents(itemsSum, po.earlyPayDiscountBps) - po.vendorCreditCents;
   await db.purchaseOrder.update({ where: { id: poId }, data: { subtotalCents } });
 }
 
@@ -155,6 +176,7 @@ export async function createPurchaseOrderRecord(
     f.shippingCents,
     f.dropShipFeeCents,
     f.taxCents,
+    f,
   );
   return prisma.purchaseOrder.create({
     data: {
@@ -165,6 +187,11 @@ export async function createPurchaseOrderRecord(
       shippingCents: f.shippingCents,
       dropShipFeeCents: f.dropShipFeeCents,
       taxCents: f.taxCents,
+      minOrderFeeCents: f.minOrderFeeCents,
+      processingFeeBps: f.processingFeeBps,
+      processingFeeCents: f.processingFeeCents,
+      earlyPayDiscountBps: f.earlyPayDiscountBps,
+      vendorCreditCents: f.vendorCreditCents,
       storeId: opts.storeId,
       saleId: opts.saleId ?? null,
       email: f.email,

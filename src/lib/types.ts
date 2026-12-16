@@ -366,6 +366,11 @@ export interface PurchaseOrder {
   shippingCents: number;
   dropShipFeeCents: number;
   taxCents: number;
+  minOrderFeeCents: number;
+  processingFeeBps: number;
+  processingFeeCents: number;
+  earlyPayDiscountBps: number;
+  vendorCreditCents: number;
   note: string | null;
   storeId?: string | null;
 

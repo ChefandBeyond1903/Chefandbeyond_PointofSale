@@ -607,6 +607,13 @@ model PurchaseOrder {
   dropShipFeeCents Int     @default(0)
   // Sales tax the vendor charged on this invoice.
   taxCents         Int     @default(0)
+  // Same fee/discount fields as a Bill — entered on the PO and carried onto
+  // the first bill made from it (see BillModal).
+  minOrderFeeCents    Int @default(0)
+  processingFeeBps    Int @default(0)
+  processingFeeCents  Int @default(0)
+  earlyPayDiscountBps Int @default(0)
+  vendorCreditCents   Int @default(0)
   note             String?
 
   // Header
