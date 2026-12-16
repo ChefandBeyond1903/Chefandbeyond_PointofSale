@@ -71,6 +71,13 @@ export function GlobalSearch({ className = "" }: { className?: string }) {
     setTerm("");
     setResults(EMPTY);
     inputRef.current?.blur();
+    // The list pages read their ?open=<id> deep link only when they first
+    // load, so a result on the page you're already on needs a real reload —
+    // router.push would change the URL but leave the record unopened.
+    if (new URL(href, window.location.origin).pathname === window.location.pathname) {
+      window.location.assign(href);
+      return;
+    }
     router.push(href);
   }
 
