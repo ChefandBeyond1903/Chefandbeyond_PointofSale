@@ -6,6 +6,8 @@ import Link from "next/link";
 import { api, ApiError } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
 import { MoneyInput } from "@/components/MoneyInput";
+import { BillAdjustments, type BillAdjustmentValues } from "@/components/BillAdjustments";
+import { earlyPayDiscountCents } from "@/lib/billFees";
 import { Badge } from "@/components/Badge";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
 import { NewVendorModal } from "@/components/NewVendorModal";
@@ -81,10 +83,19 @@ type PoDraft = {
   permitNumber: string;
   messageToVendor: string;
   memo: string;
-  shippingCents: number;
-  dropShipFeeCents: number;
+  adj: BillAdjustmentValues;
   taxCents: number;
   itemLines: ItemRow[];
+};
+
+const NO_ADJ: BillAdjustmentValues = {
+  shippingCents: 0,
+  minOrderFeeCents: 0,
+  dropShipFeeCents: 0,
+  processingFeeBps: 0,
+  processingFeeCents: 0,
+  earlyPayDiscountBps: 0,
+  vendorCreditCents: 0,
 };
 
 const blankItem = (): ItemRow => ({
@@ -137,9 +148,8 @@ export function PurchaseOrderForm({
   const router = useRouter();
   const isEdit = !!id;
   const isAdmin = role === "ADMIN";
-  // Cashiers can raise a PO but don't manage operating expenses or the vendor
-  // directory (matches the Vendors page's own canManage rule).
-  const canAddExpense = role === "ADMIN" || role === "MANAGER";
+  // Cashiers can raise a PO but don't manage the vendor directory (matches the
+  // Vendors page's own canManage rule).
   const canAddVendor = role === "ADMIN" || role === "MANAGER";
 
   const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -150,18 +160,9 @@ export function PurchaseOrderForm({
   // The item row that opened "Add new product" (null = closed).
   const [quickAddRowKey, setQuickAddRowKey] = useState<string | null>(null);
   const [newVendorOpen, setNewVendorOpen] = useState(false);
-  const [expenseCategories, setExpenseCategories] = useState<string[]>([]);
   const [loggedExpenses, setLoggedExpenses] = useState<
     { id: string; category: string; amountCents: number }[]
   >([]);
-  const [expForm, setExpForm] = useState({
-    category: "",
-    amountCents: 0,
-    memo: "",
-    storeId: "",
-  });
-  const [expBusy, setExpBusy] = useState(false);
-  const [expError, setExpError] = useState<string | null>(null);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   // The saved PO whose email is being previewed before sending.
@@ -190,8 +191,9 @@ export function PurchaseOrderForm({
   const [permitNumber, setPermitNumber] = useState("");
   const [messageToVendor, setMessageToVendor] = useState("");
   const [memo, setMemo] = useState("");
-  const [shippingCents, setShippingCents] = useState(0);
-  const [dropShipFeeCents, setDropShipFeeCents] = useState(0);
+  // Shipping / fees / early-pay discount / vendor credit — the same fields as a
+  // vendor bill; they carry onto the first bill made from this PO.
+  const [adj, setAdj] = useState<BillAdjustmentValues>(NO_ADJ);
   const [taxCents, setTaxCents] = useState(0);
   const [itemLines, setItemLines] = useState<ItemRow[]>([blankItem(), blankItem()]);
   const [draftRestored, setDraftRestored] = useState(false);
@@ -236,8 +238,15 @@ export function PurchaseOrderForm({
     setPermitNumber(po.permitNumber);
     setMessageToVendor(po.messageToVendor);
     setMemo(po.memo);
-    setShippingCents(po.shippingCents ?? 0);
-    setDropShipFeeCents(po.dropShipFeeCents ?? 0);
+    setAdj({
+      shippingCents: po.shippingCents ?? 0,
+      minOrderFeeCents: po.minOrderFeeCents ?? 0,
+      dropShipFeeCents: po.dropShipFeeCents ?? 0,
+      processingFeeBps: po.processingFeeBps ?? 0,
+      processingFeeCents: po.processingFeeCents ?? 0,
+      earlyPayDiscountBps: po.earlyPayDiscountBps ?? 0,
+      vendorCreditCents: po.vendorCreditCents ?? 0,
+    });
     setTaxCents(po.taxCents ?? 0);
     setLoggedExpenses(
       (po.expenses ?? []).map((e) => ({ id: e.id, category: e.category, amountCents: e.amountCents })),
@@ -272,11 +281,6 @@ export function PurchaseOrderForm({
         setStores(s.stores);
         setCustomers(c.customers);
         setCategories(cat.categories);
-        if (canAddExpense) {
-          api<{ categories: string[] }>("/api/expense-categories")
-            .then((r) => setExpenseCategories(r.categories))
-            .catch(() => {});
-        }
         if (isEdit) {
           const res = await api<{ purchaseOrder: PurchaseOrder }>(`/api/purchase-orders/${id}`);
           applyPo(res.purchaseOrder);
@@ -287,7 +291,7 @@ export function PurchaseOrderForm({
         setLoading(false);
       }
     })();
-  }, [id, isEdit, applyPo, canAddExpense]);
+  }, [id, isEdit, applyPo]);
 
   // Restore an in-progress draft left from before a sign-out/reload — once,
   // on mount, before the save effect below starts overwriting it. Only for a
@@ -320,8 +324,7 @@ export function PurchaseOrderForm({
           if (d.permitNumber !== undefined) setPermitNumber(d.permitNumber);
           if (d.messageToVendor !== undefined) setMessageToVendor(d.messageToVendor);
           if (d.memo !== undefined) setMemo(d.memo);
-          if (d.shippingCents !== undefined) setShippingCents(d.shippingCents);
-          if (d.dropShipFeeCents !== undefined) setDropShipFeeCents(d.dropShipFeeCents);
+          if (d.adj) setAdj({ ...NO_ADJ, ...d.adj });
           if (d.taxCents !== undefined) setTaxCents(d.taxCents);
           if (Array.isArray(d.itemLines) && d.itemLines.length > 0) setItemLines(d.itemLines);
         }
@@ -362,8 +365,7 @@ export function PurchaseOrderForm({
         permitNumber,
         messageToVendor,
         memo,
-        shippingCents,
-        dropShipFeeCents,
+        adj,
         taxCents,
         itemLines,
       };
@@ -391,8 +393,7 @@ export function PurchaseOrderForm({
     permitNumber,
     messageToVendor,
     memo,
-    shippingCents,
-    dropShipFeeCents,
+    adj,
     taxCents,
     itemLines,
   ]);
@@ -476,7 +477,10 @@ export function PurchaseOrderForm({
     () => loggedExpenses.reduce((s, e) => s + e.amountCents, 0),
     [loggedExpenses],
   );
-  const grandTotal = itemTotal + shippingCents + dropShipFeeCents + taxCents + loggedExpensesTotal;
+  const discountCents = earlyPayDiscountCents(itemTotal, adj.earlyPayDiscountBps);
+  const feesTotal = adj.shippingCents + adj.minOrderFeeCents + adj.dropShipFeeCents + adj.processingFeeCents;
+  const grandTotal =
+    itemTotal + feesTotal + taxCents + loggedExpensesTotal - discountCents - adj.vendorCreditCents;
 
   // Net terms set the due date from the PO date; Custom leaves it to be typed.
   function applyTerms(t: string, date: string) {
@@ -586,8 +590,13 @@ export function PurchaseOrderForm({
       permitNumber,
       messageToVendor,
       memo,
-      shippingCents,
-      dropShipFeeCents,
+      shippingCents: adj.shippingCents,
+      dropShipFeeCents: adj.dropShipFeeCents,
+      minOrderFeeCents: adj.minOrderFeeCents,
+      processingFeeBps: adj.processingFeeBps,
+      processingFeeCents: adj.processingFeeCents,
+      earlyPayDiscountBps: adj.earlyPayDiscountBps,
+      vendorCreditCents: adj.vendorCreditCents,
       taxCents,
       // These header fields and the category-line section were removed from the
       // form; send empties so a save clears any legacy values.
@@ -668,66 +677,6 @@ export function PurchaseOrderForm({
     }
   }
 
-  async function addExpenseCategory() {
-    const name = prompt("New expense category:");
-    if (!name || !name.trim()) return;
-    try {
-      const r = await api<{ categories: string[] }>("/api/expense-categories", {
-        method: "POST",
-        body: JSON.stringify({ name: name.trim() }),
-      });
-      setExpenseCategories(r.categories);
-      setExpForm((f) => ({ ...f, category: name.trim() }));
-    } catch (err) {
-      setExpError(err instanceof ApiError ? err.message : "Could not add category");
-    }
-  }
-
-  // Logs a one-off cost from this vendor's invoice as an operating expense
-  // linked to this PO — it comes out of net profit under Reports > Operating
-  // expenses, and its amount is folded into this PO's own total (see
-  // recomputePoSubtotalCents).
-  async function addExtraExpense(e: React.FormEvent) {
-    e.preventDefault();
-    if (!id) return setExpError("Save the purchase order first");
-    if (!expForm.category) return setExpError("Pick a category");
-    if (expForm.amountCents <= 0) return setExpError("Enter an amount");
-    setExpBusy(true);
-    setExpError(null);
-    try {
-      const res = await api<{ expense: { id: string; category: string; amountCents: number } }>(
-        "/api/expenses",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            category: expForm.category,
-            payee: vendor.trim(),
-            amountCents: expForm.amountCents,
-            memo: expForm.memo.trim() || `PO ${poNumber}`,
-            status: "PAID",
-            poId: id,
-            ...(isAdmin && expForm.storeId ? { storeId: expForm.storeId } : {}),
-          }),
-        },
-      );
-      setLoggedExpenses((rows) => [...rows, res.expense]);
-      setExpForm({ category: "", amountCents: 0, memo: "", storeId: expForm.storeId });
-    } catch (err) {
-      setExpError(err instanceof ApiError ? err.message : "Could not save the expense");
-    } finally {
-      setExpBusy(false);
-    }
-  }
-
-  async function removeExtraExpense(expId: string) {
-    try {
-      await api(`/api/expenses/${expId}`, { method: "DELETE" });
-      setLoggedExpenses((rows) => rows.filter((r) => r.id !== expId));
-    } catch (err) {
-      setExpError(err instanceof ApiError ? err.message : "Could not delete the expense");
-    }
-  }
-
   function clearForm() {
     if (!confirm("Clear the form?")) return;
     if (isEdit) {
@@ -753,8 +702,7 @@ export function PurchaseOrderForm({
     setPermitNumber("");
     setMessageToVendor("");
     setMemo("");
-    setShippingCents(0);
-    setDropShipFeeCents(0);
+    setAdj(NO_ADJ);
     setTaxCents(0);
     setItemLines([blankItem(), blankItem()]);
     try {
@@ -1086,26 +1034,21 @@ export function PurchaseOrderForm({
               <span className="text-zinc-500">Items</span>
               <span>{formatMoney(itemTotal)}</span>
             </div>
-            {shippingCents > 0 && (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-zinc-500">Shipping charge</span>
-              <MoneyInput
-                cents={shippingCents}
-                onCentsChange={setShippingCents}
-                className="input h-8 w-28 text-right"
-              />
-            </div>
-            )}
-            {dropShipFeeCents > 0 && (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-zinc-500">Drop-ship fee</span>
-              <MoneyInput
-                cents={dropShipFeeCents}
-                onCentsChange={setDropShipFeeCents}
-                className="input h-8 w-28 text-right"
-              />
-            </div>
-            )}
+            {(
+              [
+                ["Shipping cost", adj.shippingCents],
+                ["Minimum order fee", adj.minOrderFeeCents],
+                ["Drop ship fee", adj.dropShipFeeCents],
+                ["Processing fee", adj.processingFeeCents],
+              ] as [string, number][]
+            )
+              .filter(([, c]) => c > 0)
+              .map(([label, c]) => (
+                <div key={label} className="flex items-center justify-between">
+                  <span className="text-zinc-500">{label}</span>
+                  <span>{formatMoney(c)}</span>
+                </div>
+              ))}
             {taxCents > 0 && (
             <div className="flex items-center justify-between gap-3">
               <span className="text-zinc-500">Tax</span>
@@ -1118,8 +1061,20 @@ export function PurchaseOrderForm({
             )}
             {loggedExpensesTotal > 0 && (
               <div className="flex items-center justify-between">
-                <span className="text-zinc-500">Other cost (below)</span>
+                <span className="text-zinc-500">Other cost</span>
                 <span>{formatMoney(loggedExpensesTotal)}</span>
+              </div>
+            )}
+            {discountCents > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-500">Early-pay discount</span>
+                <span>-{formatMoney(discountCents)}</span>
+              </div>
+            )}
+            {adj.vendorCreditCents > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-500">Vendor credit</span>
+                <span>-{formatMoney(adj.vendorCreditCents)}</span>
               </div>
             )}
             <div className="flex items-center justify-between border-t border-zinc-200 pt-1.5 font-semibold">
@@ -1269,111 +1224,15 @@ export function PurchaseOrderForm({
         </table>
       </LineSection>
 
-      {/* ============ EXTRA EXPENSE (logged against this PO) ============ */}
-      {canAddExpense && !readOnly && (
+      {/* ============ SHIPPING, FEES & CREDITS (same as a bill) ============ */}
+      {!readOnly && (
         <section className="no-print card mt-4 p-4">
-          <h3 className="mb-1 font-semibold">Other cost on this invoice</h3>
-          <p className="mb-3 text-xs text-zinc-400">
-            Anything the vendor billed beyond the items — log it as an operating expense.
-            (Shipping, minimum order and drop-ship fees are entered on the bill.) It stays on this PO, adds to its total, and comes out of
-            net profit under Reports &gt; Operating expenses.
+          <h3 className="mb-1 font-semibold">Shipping, fees &amp; credits</h3>
+          <p className="text-xs text-zinc-400">
+            What the vendor charges on top of the items. These carry onto the bill when you
+            receive this order.
           </p>
-          {!id ? (
-            <p className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-700">
-              Save this purchase order first, then come back here to log an extra cost against
-              it.
-            </p>
-          ) : (
-          <>
-          {expError && (
-            <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{expError}</p>
-          )}
-          <form onSubmit={addExtraExpense} className="grid gap-3 sm:grid-cols-5">
-            <div className="sm:col-span-2">
-              <label className="label">Category</label>
-              <div className="flex gap-1">
-                <select
-                  className="input"
-                  value={expForm.category}
-                  onChange={(e) => setExpForm({ ...expForm, category: e.target.value })}
-                >
-                  <option value="">— Pick —</option>
-                  {expenseCategories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={addExpenseCategory}
-                  className="btn-secondary shrink-0 whitespace-nowrap px-2"
-                  title="Add a new category"
-                >
-                  + New
-                </button>
-              </div>
-            </div>
-            <div>
-              <label className="label">Amount</label>
-              <MoneyInput
-                cents={expForm.amountCents}
-                onCentsChange={(c) => setExpForm({ ...expForm, amountCents: c })}
-              />
-            </div>
-            <div className={isAdmin ? "" : "sm:col-span-2"}>
-              <label className="label">Memo (optional)</label>
-              <input
-                className="input"
-                placeholder={`PO ${poNumber}`}
-                value={expForm.memo}
-                onChange={(e) => setExpForm({ ...expForm, memo: e.target.value })}
-              />
-            </div>
-            {isAdmin && (
-              <div>
-                <label className="label">Store</label>
-                <select
-                  className="input"
-                  value={expForm.storeId}
-                  onChange={(e) => setExpForm({ ...expForm, storeId: e.target.value })}
-                >
-                  <option value="">Company-wide</option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <div className="flex items-end">
-              <button className="btn-secondary w-full whitespace-nowrap" disabled={expBusy}>
-                {expBusy ? "Saving…" : "Add expense"}
-              </button>
-            </div>
-          </form>
-          {loggedExpenses.length > 0 && (
-            <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-              {loggedExpenses.map((r) => (
-                <li key={r.id} className="flex items-center justify-between py-1.5">
-                  <span>{r.category}</span>
-                  <span className="flex items-center gap-3">
-                    {formatMoney(r.amountCents)}
-                    <button
-                      type="button"
-                      onClick={() => removeExtraExpense(r.id)}
-                      className="text-xs text-red-500 hover:underline"
-                    >
-                      Remove
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          </>
-          )}
+          <BillAdjustments values={adj} onChange={setAdj} itemsCents={itemTotal} />
         </section>
       )}
 
