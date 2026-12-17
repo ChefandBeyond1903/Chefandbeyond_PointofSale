@@ -21,6 +21,13 @@ type Win = { count: number; grossCents: number; profitCents: number; itemsSold: 
 const emptyWin = (): Win => ({ count: 0, grossCents: 0, profitCents: 0, itemsSold: 0 });
 
 // A single snapshot for the admin Overview page. Admin only.
+// "Money owed" only lists a purchase order while the vendor still has to be paid
+// for it: no bill yet, or at least one bill unpaid. Once every bill against it is
+// paid it is settled, even if part of the order is still to be received.
+const NOT_SETTLED_PO = {
+  OR: [{ bills: { none: {} } }, { bills: { some: { status: "OPEN" } } }],
+};
+
 export async function GET() {
   try {
     await requireScopedRole("ADMIN");
@@ -99,12 +106,12 @@ export async function GET() {
       }),
       prisma.purchaseOrder.count({ where: { status: { in: ["OPEN", "SENT", "PARTIAL"] } } }),
       prisma.purchaseOrder.aggregate({
-        where: { status: { in: ["OPEN", "SENT", "PARTIAL"] }, dueDate: { lt: now } },
+        where: { status: { in: ["OPEN", "SENT", "PARTIAL"] }, dueDate: { lt: now }, ...NOT_SETTLED_PO },
         _sum: { subtotalCents: true },
         _count: true,
       }),
       prisma.purchaseOrder.findMany({
-        where: { status: { in: ["OPEN", "SENT", "PARTIAL"] }, dueDate: { not: null } },
+        where: { status: { in: ["OPEN", "SENT", "PARTIAL"] }, dueDate: { not: null }, ...NOT_SETTLED_PO },
         orderBy: { dueDate: "asc" },
         take: 6,
         select: { id: true, poNumber: true, vendor: true, dueDate: true, subtotalCents: true },
