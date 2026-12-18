@@ -13,7 +13,7 @@ export function printThermalRoll(el: HTMLElement | null): void {
   const clone = el.cloneNode(true) as HTMLElement;
   clone.removeAttribute("id");
   clone.style.cssText =
-    "position:absolute;left:-10000px;top:0;width:80mm;box-sizing:border-box;padding:3mm;font-size:9pt;border:0;visibility:hidden;";
+    "position:absolute;left:-10000px;top:0;width:80mm;box-sizing:border-box;padding:3mm;font-size:6pt;border:0;visibility:hidden;";
   document.body.appendChild(clone);
   const px = clone.getBoundingClientRect().height;
   clone.remove();

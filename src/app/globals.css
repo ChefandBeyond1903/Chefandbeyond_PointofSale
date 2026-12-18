@@ -256,7 +256,7 @@ body {
   body:has(#receipt) #receipt.receipt-thermal {
     width: 80mm;
     padding: 3mm !important;
-    font-size: 9pt;
+    font-size: 6pt;
   }
   /* Standard sheet — fills whatever paper size is picked in the print dialog
      (Letter, A4, …). */
@@ -310,7 +310,7 @@ body {
   body:has(#bulk-receipts) .bulk-receipt-doc.receipt-thermal {
     width: 80mm;
     padding: 3mm !important;
-    font-size: 9pt;
+    font-size: 6pt;
   }
   body:has(#bulk-receipts) .bulk-receipt-doc.receipt-full {
     width: auto;
@@ -397,7 +397,7 @@ body {
   @bottom-center {
     content: "Page " counter(page) " of " counter(pages);
     font-family: system-ui, Arial, sans-serif;
-    font-size: 9pt;
+    font-size: 6pt;
     color: #555;
   }
 }
@@ -417,5 +417,13 @@ body {
   .receipt-line > div {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+}
+
+@media print {
+  /* Thermal roll: the small secondary lines (model #, rate, discount, S/N) scale down with the body. */
+  body:has(#receipt) #receipt.receipt-thermal .text-\[10px\],
+  body:has(#bulk-receipts) .bulk-receipt-doc.receipt-thermal .text-\[10px\] {
+    font-size: 5pt !important;
   }
 }
