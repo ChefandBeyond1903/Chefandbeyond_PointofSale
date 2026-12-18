@@ -41,7 +41,7 @@ export async function sendPaidInvoiceEmail(opts: {
     try {
       await sendBrevoEmail({
         to: [to],
-        cc: to.toLowerCase() === "sales@chefandbeyond.com" ? [] : ["sales@chefandbeyond.com"],
+        bcc: ["sales@chefandbeyond.com"],
         subject,
         html: buildInvoiceEmailHtml({
           sale,

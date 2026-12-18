@@ -55,10 +55,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     const pdf = await purchaseOrderPdfFor(m);
     await sendBrevoEmail({
       to,
-      // Our own purchasing inbox is copied (visibly) on every PO sent.
-      cc: [...new Set([...parseEmailList(f.cc), "purchase@chefandbeyond.com"])].filter(
-        (e) => !to.some((t) => t.toLowerCase() === e.toLowerCase()),
-      ),
+      cc: parseEmailList(f.cc).filter((e) => !to.includes(e)),
+      bcc: ["purchase@chefandbeyond.com"],
       subject: f.subject,
       html: purchaseOrderEmailHtml(f.body),
       attachments: [{ name: m.attachmentName, contentBase64: Buffer.from(pdf).toString("base64") }],
