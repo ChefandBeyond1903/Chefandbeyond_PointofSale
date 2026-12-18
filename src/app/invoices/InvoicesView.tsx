@@ -37,7 +37,7 @@ export function InvoicesView({
 }) {
   const [term, setTerm] = useState(""); // what's typed in the box
   const [query, setQuery] = useState(""); // what we've actually searched for
-  const [filter, setFilter] = useState<Filter>("PAID");
+  const [filter, setFilter] = useState<Filter>("OPEN");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [storeId, setStoreId] = useState(""); // "" = every store (admin only)
   const [stores, setStores] = useState<Store[]>([]);
