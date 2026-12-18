@@ -5,7 +5,7 @@ import { HttpError } from "@/lib/auth";
 import { requireScopedUser, requireScopedRole, scopeStoreId } from "@/lib/scope";
 import { purchaseOrderPatchSchema } from "@/lib/validation";
 import { parseDateInput } from "@/lib/date";
-import { computeSubtotalCents, itemAmountCents, assertPoNumberAvailable } from "@/lib/purchaseOrder";
+import { computeSubtotalCents, itemAmountCents, assertPoNumberAvailable, withCbPrefix } from "@/lib/purchaseOrder";
 import { ok, toErrorResponse } from "@/lib/api";
 
 type Params = { params: Promise<{ id: string }> };
@@ -62,7 +62,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await loadScoped(id, actor);
     const f = purchaseOrderPatchSchema.parse(await req.json());
     if (f.poNumber !== undefined && f.poNumber.trim()) {
-      await assertPoNumberAvailable(f.poNumber.trim(), id);
+      f.poNumber = withCbPrefix(f.poNumber);
+      await assertPoNumberAvailable(f.poNumber, id);
     }
 
     const data: Prisma.PurchaseOrderUpdateInput = {};

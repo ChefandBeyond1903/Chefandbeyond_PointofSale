@@ -993,6 +993,10 @@ export function PurchaseOrderForm({
                 className={`input ${poNumberConflict ? "border-red-400" : ""}`}
                 value={poNumber}
                 onChange={(e) => setPoNumber(e.target.value)}
+                onBlur={() => {
+                  const t = poNumber.trim();
+                  if (t) setPoNumber(`CB-${t.replace(/^cb[-\s]*/i, "")}`);
+                }}
               />
               {poNumberConflict && (
                 <p className="mt-0.5 text-[11px] text-red-600">

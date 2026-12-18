@@ -18,6 +18,13 @@ export function defaultPoNumber(d = new Date()): string {
   return `CB-${mm}${dd}${yy}`;
 }
 
+/** Ensures a typed PO number starts with "CB-" ("2167" / "cb2167" → "CB-2167"). */
+export function withCbPrefix(s: string | undefined | null): string {
+  const t = (s ?? "").trim();
+  if (!t) return "";
+  return `CB-${t.replace(/^cb[-\s]*/i, "")}`;
+}
+
 /** Case- and punctuation-insensitive form of a PO number for duplicate checks
  * — "CB-28785", "cb28785" and "Cb 28785" all collide. */
 export function normalizePoNumber(s: string): string {
@@ -168,7 +175,7 @@ export async function createPurchaseOrderRecord(
   f: z.infer<typeof purchaseOrderFormSchema>,
   opts: { userId: string; storeId: string | null; saleId?: string | null },
 ) {
-  const poNumber = f.poNumber?.trim() || defaultPoNumber();
+  const poNumber = withCbPrefix(f.poNumber) || defaultPoNumber();
   await assertPoNumberAvailable(poNumber);
   const subtotalCents = computeSubtotalCents(
     f.categoryLines,
