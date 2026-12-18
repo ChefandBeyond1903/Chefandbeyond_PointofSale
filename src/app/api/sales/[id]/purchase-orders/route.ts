@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     ].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
     const index = distinctVendors.indexOf(body.vendor);
     if (index < 0) throw new HttpError(400, `"${body.vendor}" is not a vendor on this invoice`);
-    const poNumber = `${sale.number}${String.fromCharCode(65 + index)}`;
+    const poNumber = `CB-${sale.number}-${String.fromCharCode(65 + index)}`;
 
     // Merge this vendor's sale lines by product (sum quantities on the invoice).
     const available = new Map<

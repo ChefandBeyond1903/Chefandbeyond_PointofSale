@@ -66,7 +66,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       .map((g, i) => ({
         ...g,
         letter: String.fromCharCode(65 + i),
-        poNumber: `${sale.number}${String.fromCharCode(65 + i)}`,
+        poNumber: `CB-${sale.number}-${String.fromCharCode(65 + i)}`,
         hasPo: sale.purchaseOrders.some((po) => po.vendor === g.vendor),
       }));
     const unassignedQty = vendorMap.get("")?.quantity ?? 0;
