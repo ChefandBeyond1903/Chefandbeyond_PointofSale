@@ -835,12 +835,12 @@ function BillDetailModal({
     ? bill.subtotalCents -
       savedItemsCents -
       (bill.shippingCents + bill.minOrderFeeCents + bill.dropShipFeeCents + bill.processingFeeCents) +
-      earlyPayDiscountCents(savedItemsCents, bill.earlyPayDiscountBps) +
+      earlyPayDiscountCents(savedItemsCents, bill.earlyPayDiscountBps, bill.vendorCreditCents) +
       bill.vendorCreditCents
     : 0;
   const feesCents =
     adj.shippingCents + adj.minOrderFeeCents + adj.dropShipFeeCents + adj.processingFeeCents;
-  const discountCents = earlyPayDiscountCents(itemsCents, adj.earlyPayDiscountBps);
+  const discountCents = earlyPayDiscountCents(itemsCents, adj.earlyPayDiscountBps, adj.vendorCreditCents);
   const totalCents = itemsCents + otherCents + feesCents - discountCents - adj.vendorCreditCents;
 
   return (

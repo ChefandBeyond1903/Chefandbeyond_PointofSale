@@ -45,6 +45,7 @@ export async function GET(req: NextRequest) {
               minOrderFeeCents: true,
               dropShipFeeCents: true,
               earlyPayDiscountBps: true,
+              vendorCreditCents: true,
               dueDate: true,
               paidAt: true,
               po: { select: { id: true, poNumber: true, poDate: true } },
@@ -119,7 +120,7 @@ export async function GET(req: NextRequest) {
         b.subtotalCents - excludedItemCents - excludedFeeCents,
       );
       const itemsCents = b.items.reduce((s, it) => s + it.lineCostCents, 0);
-      const discountCents = earlyPayDiscountCents(itemsCents, b.earlyPayDiscountBps);
+      const discountCents = earlyPayDiscountCents(itemsCents, b.earlyPayDiscountBps, b.vendorCreditCents);
 
       // Split the bill across buying groups by each group's share of its items.
       const parts = new Map<Group, { items: number; eligibleItems: number }>();

@@ -84,7 +84,7 @@ export function computeSubtotalCents(
 ): number {
   const cat = categoryLines.reduce((s, l) => s + l.amountCents, 0);
   const item = itemLines.reduce((s, l) => s + itemAmountCents(l), 0);
-  const discount = earlyPayDiscountCents(item, adj.earlyPayDiscountBps ?? 0);
+  const discount = earlyPayDiscountCents(item, adj.earlyPayDiscountBps ?? 0, adj.vendorCreditCents ?? 0);
   return (
     cat + item + shippingCents + dropShipFeeCents + taxCents +
     (adj.minOrderFeeCents ?? 0) + (adj.processingFeeCents ?? 0) -
@@ -154,7 +154,7 @@ export async function recomputePoSubtotalCents(
   const subtotalCents =
     itemsSum + catSum + po.shippingCents + po.dropShipFeeCents + po.taxCents + expensesSum +
     po.minOrderFeeCents + po.processingFeeCents -
-    earlyPayDiscountCents(itemsSum, po.earlyPayDiscountBps) - po.vendorCreditCents;
+    earlyPayDiscountCents(itemsSum, po.earlyPayDiscountBps, po.vendorCreditCents) - po.vendorCreditCents;
   await db.purchaseOrder.update({ where: { id: poId }, data: { subtotalCents } });
 }
 

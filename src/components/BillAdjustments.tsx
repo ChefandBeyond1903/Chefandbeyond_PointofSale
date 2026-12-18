@@ -34,7 +34,7 @@ export function BillAdjustments({
   const [pctText, setPctText] = useState(
     values.earlyPayDiscountBps ? String(values.earlyPayDiscountBps / 100) : "",
   );
-  const discountCents = earlyPayDiscountCents(itemsCents, values.earlyPayDiscountBps);
+  const discountCents = earlyPayDiscountCents(itemsCents, values.earlyPayDiscountBps, values.vendorCreditCents);
   const [feeMode, setFeeMode] = useState<"flat" | "pct">(values.processingFeeBps > 0 ? "pct" : "flat");
   const [feePctText, setFeePctText] = useState(
     values.processingFeeBps ? String(values.processingFeeBps / 100) : "",

@@ -477,7 +477,7 @@ export function PurchaseOrderForm({
     () => loggedExpenses.reduce((s, e) => s + e.amountCents, 0),
     [loggedExpenses],
   );
-  const discountCents = earlyPayDiscountCents(itemTotal, adj.earlyPayDiscountBps);
+  const discountCents = earlyPayDiscountCents(itemTotal, adj.earlyPayDiscountBps, adj.vendorCreditCents);
   const feesTotal = adj.shippingCents + adj.minOrderFeeCents + adj.dropShipFeeCents + adj.processingFeeCents;
   const grandTotal =
     itemTotal + feesTotal + taxCents + loggedExpensesTotal - discountCents - adj.vendorCreditCents;

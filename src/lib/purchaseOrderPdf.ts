@@ -205,8 +205,8 @@ export async function buildPurchaseOrderPdf(po: PdfPurchaseOrder, company: Email
   const itemsTotal = po.items.reduce((s, it) => s + it.lineCostCents, 0);
   const minOrderFee = po.minOrderFeeCents ?? 0;
   const processingFee = po.processingFeeCents ?? 0;
-  const discount = Math.round((itemsTotal * (po.earlyPayDiscountBps ?? 0)) / 10_000);
   const credit = po.vendorCreditCents ?? 0;
+  const discount = Math.round((Math.max(0, itemsTotal - credit) * (po.earlyPayDiscountBps ?? 0)) / 10_000);
   const total =
     itemsTotal + po.shippingCents + po.dropShipFeeCents + po.taxCents + minOrderFee + processingFee - discount - credit;
   const extras: [string, number][] = [];

@@ -156,7 +156,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
             current.minOrderFeeCents +
             current.dropShipFeeCents +
             current.processingFeeCents) +
-          earlyPayDiscountCents(originalItemsCents, current.earlyPayDiscountBps) +
+          earlyPayDiscountCents(originalItemsCents, current.earlyPayDiscountBps, current.vendorCreditCents) +
           current.vendorCreditCents;
         const fresh = await tx.billItem.findMany({
           where: { billId: id },
@@ -179,7 +179,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           num("minOrderFeeCents") +
           num("dropShipFeeCents") +
           num("processingFeeCents") -
-          earlyPayDiscountCents(itemsCents, num("earlyPayDiscountBps")) -
+          earlyPayDiscountCents(itemsCents, num("earlyPayDiscountBps"), num("vendorCreditCents")) -
           num("vendorCreditCents");
       }
 

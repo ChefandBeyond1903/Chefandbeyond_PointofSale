@@ -106,7 +106,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const extraChargesCents = po.taxCents + po.expenses.reduce((s, e) => s + e.amountCents, 0);
     const feesCents =
       body.shippingCents + body.minOrderFeeCents + body.dropShipFeeCents + body.processingFeeCents;
-    const discountCents = earlyPayDiscountCents(itemsCents, body.earlyPayDiscountBps);
+    const discountCents = earlyPayDiscountCents(itemsCents, body.earlyPayDiscountBps, body.vendorCreditCents);
 
     // The bill inherits the PO's vendor — make sure it's in the directory.
     if (body.recordBill) await ensureVendor(po.vendor);

@@ -7,9 +7,10 @@ export const BILL_FEE_CATEGORIES = {
   processingFeeCents: "Processing Fee",
 } as const;
 
-/** Early-pay discount, taken off the item total only (not fees). */
-export function earlyPayDiscountCents(itemsCents: number, bps: number): number {
-  return Math.round((Math.max(0, itemsCents) * bps) / 10_000);
+/** Early-pay discount: taken off the item total AFTER the vendor credit/discount,
+ * and never off shipping or other fees. */
+export function earlyPayDiscountCents(itemsCents: number, bps: number, vendorCreditCents = 0): number {
+  return Math.round((Math.max(0, itemsCents - Math.max(0, vendorCreditCents)) * bps) / 10_000);
 }
 
 /** The $ a processing-fee % resolves to against the item total, rounded. */

@@ -276,7 +276,7 @@ export function BillModal({
   const extraChargesCents = isFirstBill ? poExtraChargesCents : 0;
   const feesCents =
     effAdj.shippingCents + effAdj.minOrderFeeCents + effAdj.dropShipFeeCents + effAdj.processingFeeCents;
-  const discountCents = earlyPayDiscountCents(itemsTotal, effAdj.earlyPayDiscountBps);
+  const discountCents = earlyPayDiscountCents(itemsTotal, effAdj.earlyPayDiscountBps, effAdj.vendorCreditCents);
   const creditCents = effAdj.vendorCreditCents;
   const total = itemsTotal + extraChargesCents + feesCents - discountCents - creditCents;
   const hasBreakdown = extraChargesCents + feesCents + discountCents + creditCents > 0;
