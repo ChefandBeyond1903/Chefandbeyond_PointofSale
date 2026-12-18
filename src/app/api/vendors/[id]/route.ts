@@ -17,10 +17,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const existing = await prisma.vendor.findUnique({ where: { id } });
       if (!existing) throw new HttpError(404, "Vendor not found");
       if (existing.name !== data.name) {
-        await prisma.product.updateMany({
-          where: { vendor: existing.name },
-          data: { vendor: data.name },
-        });
+        // …and to everything recorded under the old name — POs, bills, past sale
+        // lines and their PO/bill expenses — so history and rebates follow the rename.
+        await prisma.$transaction([
+          prisma.product.updateMany({ where: { vendor: existing.name }, data: { vendor: data.name } }),
+          prisma.purchaseOrder.updateMany({ where: { vendor: existing.name }, data: { vendor: data.name } }),
+          prisma.bill.updateMany({ where: { vendor: existing.name }, data: { vendor: data.name } }),
+          prisma.saleItem.updateMany({ where: { vendorSnapshot: existing.name }, data: { vendorSnapshot: data.name } }),
+          prisma.vendorRebate.updateMany({ where: { vendor: existing.name }, data: { vendor: data.name } }),
+          prisma.expense.updateMany({
+            where: { payee: existing.name, OR: [{ poId: { not: null } }, { billId: { not: null } }] },
+            data: { payee: data.name },
+          }),
+        ]);
       }
     }
 

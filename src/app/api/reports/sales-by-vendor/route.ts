@@ -94,7 +94,10 @@ export async function GET(req: NextRequest) {
     >();
     for (const s of sales) {
       for (const it of s.items) {
-        const vendor = it.vendorSnapshot?.trim() || it.product.vendor?.trim() || "Unassigned";
+        // The product's CURRENT vendor wins, so renaming a vendor (or re-pointing a
+        // product at a new vendor entry) carries its past sales — and their
+        // rebate — to the new name. The snapshot is only a fallback.
+        const vendor = it.product.vendor?.trim() || it.vendorSnapshot?.trim() || "Unassigned";
         const group = effectiveGroup(it.product.buyingGroup, vendorByName.get(vendor.toLowerCase()));
         const key = `${vendor}|${group}`;
         const row = byVendor.get(key) ?? {
