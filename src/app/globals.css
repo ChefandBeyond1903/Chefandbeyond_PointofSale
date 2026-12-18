@@ -270,8 +270,8 @@ body {
     padding: 0 12mm !important;
     page: receipt-page;
     font-family: var(--font-geist-sans), system-ui, Arial, sans-serif;
-    font-size: 11pt;
-    line-height: 1.55;
+    font-size: 9pt;
+    line-height: 1.35;
   }
   body:has(#receipt) #receipt.receipt-full hr {
     border-style: solid;
@@ -318,8 +318,8 @@ body {
     margin: 0 auto;
     padding: 12mm !important;
     font-family: var(--font-geist-sans), system-ui, Arial, sans-serif;
-    font-size: 11pt;
-    line-height: 1.55;
+    font-size: 9pt;
+    line-height: 1.35;
   }
   body:has(#bulk-receipts) .bulk-receipt-doc.receipt-full hr {
     border-style: solid;
@@ -397,7 +397,7 @@ body {
   @bottom-center {
     content: "Page " counter(page) " of " counter(pages);
     font-family: system-ui, Arial, sans-serif;
-    font-size: 6pt;
+    font-size: 9pt;
     color: #555;
   }
 }
