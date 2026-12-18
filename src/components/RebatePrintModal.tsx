@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
 import { formatDateOnly } from "@/lib/date";
@@ -52,12 +53,12 @@ export function RebatePrintModal({
   const allOpen = rows.length > 0 && open.size === rows.length;
   const companyName = company?.name || company?.legalName || "Chef and Beyond";
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[60] grid place-items-start justify-center overflow-y-auto bg-black/40 p-4"
+      className="rebate-print-overlay fixed inset-0 z-[60] grid place-items-start justify-center overflow-y-auto bg-black/40 p-4"
       onClick={onClose}
     >
-      <div className="w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
+      <div className="rebate-print-inner w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
         <div className="no-print mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-white p-3 shadow-lg">
           <span className="text-sm font-semibold">Print rebates — {title}</span>
           <span className="text-xs text-zinc-500">
@@ -187,6 +188,7 @@ export function RebatePrintModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

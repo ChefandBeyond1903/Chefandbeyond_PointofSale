@@ -327,18 +327,14 @@ body {
   }
 
   /* The Profit & Loss statement modal: print just the sheet, full page. */
-  body:has(#pnl-print) *,
-  body:has(#rebate-print) * {
+  body:has(#pnl-print) * {
     visibility: hidden;
   }
   body:has(#pnl-print) #pnl-print,
-  body:has(#pnl-print) #pnl-print *,
-  body:has(#rebate-print) #rebate-print,
-  body:has(#rebate-print) #rebate-print * {
+  body:has(#pnl-print) #pnl-print * {
     visibility: visible;
   }
-  body:has(#pnl-print) #pnl-print,
-  body:has(#rebate-print) #rebate-print {
+  body:has(#pnl-print) #pnl-print {
     position: absolute;
     inset: 0;
     margin: 0;
@@ -347,5 +343,39 @@ body {
     color: #000;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+}
+
+@media print {
+  /* Rebates sheet: portalled onto <body>, printed in normal flow so a long
+     list paginates across every page instead of repeating/clipping page 1. */
+  body:has(#rebate-print) > :not(.rebate-print-overlay) {
+    display: none !important;
+  }
+  body:has(#rebate-print) .rebate-print-overlay {
+    position: static !important;
+    display: block !important;
+    inset: auto !important;
+    background: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body:has(#rebate-print) .rebate-print-inner {
+    max-width: none !important;
+    width: auto !important;
+  }
+  body:has(#rebate-print) #rebate-print {
+    padding: 14mm !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body:has(#rebate-print) #rebate-print thead {
+    display: table-header-group;
+  }
+  body:has(#rebate-print) #rebate-print table table tr {
+    break-inside: avoid;
   }
 }
