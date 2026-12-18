@@ -16,7 +16,7 @@ import { Badge } from "@/components/Badge";
 import { ListHeader, SearchBox, FilterChips, FilterToggle } from "@/components/ListToolbar";
 import { LoadingRow, EmptyRow } from "@/components/TableState";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import { resolvePreset, type DateRange } from "@/lib/dateRange";
+import { type DateRange } from "@/lib/dateRange";
 import type { Sale, Store } from "@/lib/types";
 
 type Filter = "OPEN" | "PAID" | "REFUNDED" | "ALL";
@@ -41,10 +41,10 @@ export function InvoicesView({
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [storeId, setStoreId] = useState(""); // "" = every store (admin only)
   const [stores, setStores] = useState<Store[]>([]);
-  // Starts on "This month" (matching the picker); null = "All time". The
+  // Starts on "All time" (null range) so every open invoice shows. The
   // picker is remounted (pickerKey) when a deep link needs it to say All time.
-  const [dateRange, setDateRange] = useState<DateRange | null>(() => resolvePreset("this_month"));
-  const [dateLabel, setDateLabel] = useState("This month");
+  const [dateRange, setDateRange] = useState<DateRange | null>(null);
+  const [dateLabel, setDateLabel] = useState("");
   const [pickerKey, setPickerKey] = useState(0);
   const [sales, setSales] = useState<Sale[]>([]);
   const [loading, setLoading] = useState(true);
@@ -209,7 +209,7 @@ export function InvoicesView({
           </FilterToggle>
           <DateRangePicker
             key={pickerKey}
-            defaultPreset={pickerKey > 0 ? "all" : "this_month"}
+            defaultPreset="all"
             allowAll
             onChange={(r, l) => {
               setDateRange(r);
