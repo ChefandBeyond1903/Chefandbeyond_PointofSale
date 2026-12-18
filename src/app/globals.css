@@ -387,12 +387,26 @@ body {
 
 /* Full-page invoice/receipt: keep each line item whole on one page, and number the pages. */
 @page receipt-page {
-  margin: 12mm 0 16mm;
+  /* Following pages: room at the top for the logo. */
+  margin: 26mm 0 16mm;
+  @top-center {
+    content: "";
+    width: 45mm;
+    background: url("/logo-header.webp") no-repeat center / contain;
+  }
   @bottom-center {
     content: "Page " counter(page) " of " counter(pages);
     font-family: system-ui, Arial, sans-serif;
     font-size: 9pt;
     color: #555;
+  }
+}
+/* First page already carries the full header — no logo band, normal top margin. */
+@page receipt-page :first {
+  margin-top: 12mm;
+  @top-center {
+    content: none;
+    background: none;
   }
 }
 @media print {
