@@ -187,6 +187,23 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot className="border-t-2 border-zinc-900 font-bold">
+                    <tr>
+                      <td className="px-4 py-2">Total — other states</td>
+                      <td className="px-4 py-2 text-right">
+                        {formatMoney(data.otherStates.reduce((t, s) => t + s.grossSalesCents, 0))}
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        {formatMoney(data.otherStates.reduce((t, s) => t + s.taxableSalesCents, 0))}
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        {formatMoney(data.otherStates.reduce((t, s) => t + s.taxCollectedCents, 0))}
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        {data.otherStates.reduce((t, s) => t + s.saleCount, 0)}
+                      </td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             </div>
