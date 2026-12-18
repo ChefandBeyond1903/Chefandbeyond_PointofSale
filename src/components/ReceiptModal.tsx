@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
 import { formatBps, formatMoney } from "@/lib/money";
 import { formatDateOnly } from "@/lib/date";
+import { printThermalRoll } from "@/lib/printThermal";
 import { PrintPaperToggle, usePrintPaper } from "@/components/PrintPaperToggle";
 import type { Company, Sale } from "@/lib/types";
 
@@ -94,7 +95,11 @@ export function ReceiptModal({
             <PrintPaperToggle value={paper} onChange={setPaper} />
             <div className="ml-auto flex flex-1 gap-2">
               <button
-                onClick={() => window.print()}
+                onClick={() =>
+                  paper === "thermal"
+                    ? printThermalRoll(document.getElementById("receipt"))
+                    : window.print()
+                }
                 disabled={!sale}
                 className="btn-secondary flex-1"
               >
