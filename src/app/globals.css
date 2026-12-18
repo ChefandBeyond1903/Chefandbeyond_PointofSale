@@ -353,6 +353,8 @@ body {
     display: none !important;
   }
   body:has(#rebate-print) .rebate-print-overlay {
+    width: 100% !important;
+    margin: 0 !important;
     position: static !important;
     display: block !important;
     inset: auto !important;
@@ -361,8 +363,9 @@ body {
     overflow: visible !important;
   }
   body:has(#rebate-print) .rebate-print-inner {
-    max-width: none !important;
-    width: auto !important;
+    width: 100% !important;
+    max-width: 200mm !important;
+    margin: 0 auto !important;
   }
   body:has(#rebate-print) #rebate-print {
     padding: 14mm !important;
