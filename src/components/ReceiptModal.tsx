@@ -232,12 +232,13 @@ export function ReceiptBody({
       ) : null}
       <hr className="my-2 border-dashed" />
       {/* Line items as columns. Full page: Qty | Model # | Description | Rate |
-          Amount. Narrow receipt: Qty | Description (model # underneath) | Rate | Amount. */}
+          Amount. Narrow receipt: Qty | Description (model # and rate underneath) | Amount, so
+          the amount column is as wide as its number needs. */}
       {(() => {
         const full = paper === "full";
         const cols = full
-          ? "grid-cols-[2.5rem_minmax(5rem,9rem)_1fr_5rem_5.5rem]"
-          : "grid-cols-[1.75rem_1fr_3.5rem_4rem]";
+          ? "grid-cols-[2.5rem_minmax(5rem,9rem)_1fr_6rem_7rem]"
+          : "grid-cols-[1.5rem_1fr_auto]";
         const head = "text-[10px] font-semibold uppercase tracking-wide text-zinc-500";
         return (
           <div>
@@ -245,7 +246,7 @@ export function ReceiptBody({
               <span>Qty</span>
               {full && <span>Model #</span>}
               <span>Description</span>
-              <span className="text-right">Rate</span>
+              {full && <span className="text-right">Rate</span>}
               <span className="text-right">Amount</span>
             </div>
             {sale.items.map((it) => {
@@ -264,9 +265,14 @@ export function ReceiptBody({
                       {!full && it.skuSnapshot ? (
                         <span className="block text-[10px] text-zinc-500">Model: {it.skuSnapshot}</span>
                       ) : null}
+                      {!full && (
+                        <span className="block text-[10px] text-zinc-500">
+                          Rate {formatMoney(it.unitPriceCents)}
+                        </span>
+                      )}
                     </span>
-                    <span className="text-right">{formatMoney(it.unitPriceCents)}</span>
-                    <span className="text-right">{formatMoney(netCents)}</span>
+                    {full && <span className="whitespace-nowrap text-right">{formatMoney(it.unitPriceCents)}</span>}
+                    <span className="whitespace-nowrap text-right">{formatMoney(netCents)}</span>
                   </div>
                   {it.discountCents > 0 && (
                     <div className="flex justify-between text-[10px] text-zinc-500">
