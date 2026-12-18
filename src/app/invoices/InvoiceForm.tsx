@@ -181,7 +181,7 @@ export function InvoiceForm({
   const [manualTaxCents, setManualTaxCents] = useState(0);
 
   const [leaveUnpaid, setLeaveUnpaid] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [paymentPick, setPaymentMethod] = useState<string | null>(null);
   const [paymentMethods, setPaymentMethods] = usePaymentMethods();
   // null = "the full amount" — kept in sync with the live total until typed in.
   const [amountReceived, setAmountReceived] = useState<number | null>(null);
@@ -501,6 +501,8 @@ export function InvoiceForm({
   // pick one here, since it's what the tax rate (and inventory) comes from.
   const storeMissing = isAdmin && stores.length > 0 && !storeId;
   const selectedStore = stores.find((s) => s.id === storeId) ?? null;
+  // Website store invoices are card payments taken on the website — default to Card.
+  const paymentMethod = paymentPick ?? ((isAdmin ? selectedStore?.name : myStoreName) === "Chef and Beyond - Website" ? "CARD" : "CASH");
   const taxRateBps = isAdmin ? (selectedStore?.taxRateBps ?? null) : myStoreTaxRateBps;
   const estTaxCents =
     previewTotalCents !== null ? previewTotalCents - netBeforeTaxCents - ccFeeCentsPreview : null;
@@ -829,7 +831,7 @@ export function InvoiceForm({
     setManualTaxState("");
     setManualTaxCents(0);
     setLeaveUnpaid(false);
-    setPaymentMethod("CASH");
+    setPaymentMethod(null);
     setAmountReceived(null);
     setTenderedCents(0);
     setCheckNumber("");
