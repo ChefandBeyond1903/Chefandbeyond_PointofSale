@@ -2452,6 +2452,7 @@ export default function RegisterPage() {
           creditCents={selectedCustomer?.storeCreditCents ?? 0}
           readers={isAdmin ? readers.filter((r) => r.storeId === sellStoreId) : readers}
           readerTestMode={readerTestMode}
+          startOnStripeCard={isWebsiteStore}
           chargeDescription={`Sale at ${(isAdmin ? sellStore?.name : null) ?? company?.name ?? "Chef and Beyond"}`}
           onValidate={validateSale}
           onClose={() => setPayOpen(false)}
@@ -2629,6 +2630,7 @@ function PaymentModal({
   readers = [],
   readerTestMode = false,
   chargeDescription = "Chef and Beyond POS sale",
+  startOnStripeCard = false,
   onValidate,
   onClose,
   onConfirm,
@@ -2643,6 +2645,7 @@ function PaymentModal({
   readers?: ReaderOption[];
   readerTestMode?: boolean;
   chargeDescription?: string;
+  startOnStripeCard?: boolean;
   onValidate?: (extra: Record<string, unknown>) => Promise<void>;
   onClose: () => void;
   onConfirm: (
@@ -2702,7 +2705,7 @@ function PaymentModal({
   // Card-reader flow: the approved charge, and a "record by hand" escape hatch
   // for a card run on the old standalone terminal.
   const [cardPaid, setCardPaid] = useState<CardPaid | null>(null);
-  const [manualCard, setManualCard] = useState(false);
+  const [manualCard, setManualCard] = useState(startOnStripeCard);
   // A charge already collected elsewhere (the website's own checkout) — no
   // card is run here at all, just the receipt/reference pasted in for the
   // record. Only offered on the plain Card tab.
@@ -2722,6 +2725,8 @@ function PaymentModal({
   const cardAmount = tab === "CREDIT" ? creditRemaining : collectNow;
   const cardTab = tab === "CARD" || (tab === "CREDIT" && restTab === "CARD" && creditRemaining > 0);
   const useReader = cardTab && readers.length > 0 && !manualCard;
+  // Website store: the Card tab opens on typing a card into Stripe, not the reader.
+  const stripeEntry = cardTab && startOnStripeCard && manualCard && manualCardAvailable();
   // A real Stripe charge (reader or typed-card) is pending — don't let the
   // cashier complete the sale until it's actually gone through.
   const cardAlreadyCharged = tab === "CARD" && websiteCharged;
@@ -2729,7 +2734,7 @@ function PaymentModal({
     cardTab &&
     !cardPaid &&
     !cardAlreadyCharged &&
-    (useReader || (readers.length === 0 && manualCardAvailable()));
+    (useReader || stripeEntry || (readers.length === 0 && manualCardAvailable()));
   async function go(intentOverride?: string) {
     // The reader flow passes the intent straight in (state isn't updated yet).
     const intentId = intentOverride ?? cardPaid?.paymentIntentId;
@@ -2988,7 +2993,7 @@ function PaymentModal({
                 onPaid={cardApproved}
                 paid={cardPaid}
               />
-            ) : readers.length > 0 ? (
+            ) : readers.length > 0 && !stripeEntry ? (
               <p className="rounded-md bg-zinc-50 px-3 py-6 text-center text-sm text-zinc-500">
                 Run the card on your terminal, then confirm below.
               </p>
