@@ -64,7 +64,7 @@ export function BulkReceiptModal({
                 key={sale.id}
                 className={`bulk-receipt-doc rounded-md border border-zinc-200 p-4 font-mono text-xs receipt-${paper}`}
               >
-                <ReceiptBody sale={sale} company={company} />
+                <ReceiptBody sale={sale} company={company} paper={paper} />
               </div>
             ))}
           </div>

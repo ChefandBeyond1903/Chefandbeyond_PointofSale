@@ -86,7 +86,7 @@ export function ReceiptModal({
               id="receipt"
               className={`rounded-md border border-zinc-200 p-4 font-mono text-xs receipt-${paper}`}
             >
-              <ReceiptBody sale={sale} company={company} />
+              <ReceiptBody sale={sale} company={company} paper={paper} />
             </div>
           )}
 
@@ -140,7 +140,15 @@ function cardLabel(sale: { paymentMethod: string; payments?: { method: string; c
  * by the single-sale ReceiptModal (which wraps it in #receipt) and
  * BulkReceiptModal (which prints several at once, one per page).
  */
-export function ReceiptBody({ sale, company }: { sale: Sale; company: Company | null }) {
+export function ReceiptBody({
+  sale,
+  company,
+  paper = "thermal",
+}: {
+  sale: Sale;
+  company: Company | null;
+  paper?: "thermal" | "full";
+}) {
   // Pulled in once per print target so a delivered invoice shows proof the
   // customer received the item(s) right on the printed copy. A short-lived
   // signed URL (private storage) — fetched here so it's already resolved by
@@ -223,32 +231,58 @@ export function ReceiptBody({ sale, company }: { sale: Sale; company: Company | 
         <p className="mt-1 whitespace-pre-line text-center text-zinc-600">{sale.note}</p>
       ) : null}
       <hr className="my-2 border-dashed" />
-      {sale.items.map((it) => {
-        // What the customer is actually charged for this line, before tax
-        // (tax is its own line below, same as the totals) — not
-        // lineTotalCents, which has that line's share of tax folded in and
-        // can read as "more than the discounted price" once it is.
-        const netCents = it.unitPriceCents * it.quantity - it.discountCents;
+      {/* Line items as columns. Full page: Qty | Model # | Description | Rate |
+          Amount. Narrow receipt: Qty | Description (model # underneath) | Rate | Amount. */}
+      {(() => {
+        const full = paper === "full";
+        const cols = full
+          ? "grid-cols-[2.5rem_minmax(5rem,9rem)_1fr_5rem_5.5rem]"
+          : "grid-cols-[1.75rem_1fr_3.5rem_4rem]";
+        const head = "text-[10px] font-semibold uppercase tracking-wide text-zinc-500";
         return (
-          <div key={it.id}>
-            <div className="flex justify-between">
-              <span>
-                {it.quantity}× {it.nameSnapshot}
-              </span>
-              <span>{formatMoney(netCents)}</span>
+          <div>
+            <div className={`grid ${cols} gap-x-2 border-b border-zinc-300 pb-1 ${head}`}>
+              <span>Qty</span>
+              {full && <span>Model #</span>}
+              <span>Description</span>
+              <span className="text-right">Rate</span>
+              <span className="text-right">Amount</span>
             </div>
-            {it.discountCents > 0 && (
-              <div className="flex justify-between text-[10px] text-zinc-500">
-                <span>{formatMoney(it.unitPriceCents)} each — discounted</span>
-                <span>− {formatMoney(it.discountCents)}</span>
-              </div>
-            )}
-            {it.serialNumber ? (
-              <div className="text-[10px] text-zinc-500">S/N: {it.serialNumber}</div>
-            ) : null}
+            {sale.items.map((it) => {
+              // What the customer is actually charged for this line, before tax
+              // (tax is its own line below, same as the totals) — not
+              // lineTotalCents, which has that line's share of tax folded in and
+              // can read as "more than the discounted price" once it is.
+              const netCents = it.unitPriceCents * it.quantity - it.discountCents;
+              return (
+                <div key={it.id} className="border-b border-dotted border-zinc-200 py-1 break-inside-avoid">
+                  <div className={`grid ${cols} items-start gap-x-2`}>
+                    <span>{it.quantity}</span>
+                    {full && <span className="break-words">{it.skuSnapshot || "—"}</span>}
+                    <span className="break-words">
+                      {it.nameSnapshot}
+                      {!full && it.skuSnapshot ? (
+                        <span className="block text-[10px] text-zinc-500">Model: {it.skuSnapshot}</span>
+                      ) : null}
+                    </span>
+                    <span className="text-right">{formatMoney(it.unitPriceCents)}</span>
+                    <span className="text-right">{formatMoney(netCents)}</span>
+                  </div>
+                  {it.discountCents > 0 && (
+                    <div className="flex justify-between text-[10px] text-zinc-500">
+                      <span>Discount on this line</span>
+                      <span>− {formatMoney(it.discountCents)}</span>
+                    </div>
+                  )}
+                  {it.serialNumber ? (
+                    <div className="text-[10px] text-zinc-500">S/N: {it.serialNumber}</div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         );
-      })}
+      })()}
       <hr className="my-2 border-dashed" />
       <div className="flex justify-between">
         <span>Subtotal</span>
