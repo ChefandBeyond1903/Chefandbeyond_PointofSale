@@ -256,7 +256,7 @@ export function ReceiptBody({
               // can read as "more than the discounted price" once it is.
               const netCents = it.unitPriceCents * it.quantity - it.discountCents;
               return (
-                <div key={it.id} className="border-b border-dotted border-zinc-200 py-1 break-inside-avoid">
+                <div key={it.id} className="receipt-line border-b border-dotted border-zinc-200 py-1">
                   <div className={`grid ${cols} items-start gap-x-2`}>
                     <span>{it.quantity}</span>
                     {full && <span className="break-words">{it.skuSnapshot || "—"}</span>}

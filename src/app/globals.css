@@ -266,7 +266,9 @@ body {
     width: auto;
     max-width: 175mm;
     margin: 0 auto;
-    padding: 12mm !important;
+    /* Top/bottom spacing comes from the named @page below (room for the page number). */
+    padding: 0 12mm !important;
+    page: receipt-page;
     font-family: var(--font-geist-sans), system-ui, Arial, sans-serif;
     font-size: 11pt;
     line-height: 1.55;
@@ -380,5 +382,26 @@ body {
   }
   body:has(#rebate-print) #rebate-print table table tr {
     break-inside: avoid;
+  }
+}
+
+/* Full-page invoice/receipt: keep each line item whole on one page, and number the pages. */
+@page receipt-page {
+  margin: 12mm 0 16mm;
+  @bottom-center {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: system-ui, Arial, sans-serif;
+    font-size: 9pt;
+    color: #555;
+  }
+}
+@media print {
+  .receipt-line {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .receipt-line > div {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
