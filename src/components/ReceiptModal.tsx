@@ -242,7 +242,7 @@ export function ReceiptBody({
         const head = "text-[10px] font-semibold uppercase tracking-wide text-zinc-500";
         return (
           <div>
-            <div className={`grid ${cols} gap-x-2 border-b border-zinc-300 pb-1 ${head}`}>
+            <div className={`grid ${cols} gap-x-2 pb-1 ${head} ${full ? "border-b border-zinc-300" : "border-b-2 border-solid border-black"}`}>
               <span>Qty</span>
               {full && <span>Model #</span>}
               <span>Description</span>
@@ -256,7 +256,7 @@ export function ReceiptBody({
               // can read as "more than the discounted price" once it is.
               const netCents = it.unitPriceCents * it.quantity - it.discountCents;
               return (
-                <div key={it.id} className="receipt-line border-b border-dotted border-zinc-200 py-1">
+                <div key={it.id} className={`receipt-line py-1 ${full ? "border-b border-dotted border-zinc-200" : "border-b border-dashed border-black py-1.5"}`}>
                   <div className={`grid ${cols} items-start gap-x-2`}>
                     <span>{it.quantity}</span>
                     {full && <span className="break-words">{it.skuSnapshot || "—"}</span>}
