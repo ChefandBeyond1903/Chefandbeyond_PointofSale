@@ -6,9 +6,10 @@ import { formatMoney } from "@/lib/money";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { resolvePreset, type DateRange } from "@/lib/dateRange";
 import { BulkReceiptModal } from "@/components/BulkReceiptModal";
+import type { Sale, TaxByStateReport as TaxByStateReportData } from "@/lib/types";
+
 const fmtCentralDay = (s: string | null) =>
   s ? new Date(s).toLocaleDateString("en-US", { timeZone: "America/Chicago" }) : "—";
-import type { Sale, TaxByStateReport as TaxByStateReportData } from "@/lib/types";
 
 function downloadCsv(filename: string, rows: (string | number)[][]) {
   const csv = rows
