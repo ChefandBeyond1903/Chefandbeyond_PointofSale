@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { formatBps, formatMoney } from "@/lib/money";
 import { PrintPaperToggle, usePrintPaper } from "@/components/PrintPaperToggle";
 import type { Company, Quote } from "@/lib/types";
+import { FullInvoice } from "@/components/ReceiptModal";
 
 // Printed on every quote.
 export const QUOTE_FINE_PRINT =
@@ -86,6 +87,10 @@ export function QuoteReceiptModal({
               id="receipt"
               className={`rounded-md border border-zinc-200 p-4 font-mono text-xs receipt-${paper}`}
             >
+              {paper === "full" ? (
+                <FullInvoice sale={null} quote={quote} company={company} finePrint={QUOTE_FINE_PRINT} />
+              ) : (
+              <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logo-header.webp"
@@ -176,6 +181,8 @@ export function QuoteReceiptModal({
               })()}
               <hr className="my-2 border-dashed" />
               <p className="text-[10px] leading-snug text-zinc-500">{QUOTE_FINE_PRINT}</p>
+              </>
+              )}
             </div>
           )}
 

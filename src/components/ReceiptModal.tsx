@@ -8,7 +8,7 @@ import { formatDateOnly } from "@/lib/date";
 import { printThermalRoll } from "@/lib/printThermal";
 import { fetchInvoicePdfFile, isTouchDevice, sharePdfToPrint, useLockBodyScroll } from "@/lib/phonePrint";
 import { PrintPaperToggle, usePrintPaper } from "@/components/PrintPaperToggle";
-import type { Company, Sale } from "@/lib/types";
+import type { Company, Quote, Sale } from "@/lib/types";
 import { invoiceParties, type PartyBlock } from "@/lib/invoiceParties";
 
 import { INVOICE_FINE_PRINT } from "@/lib/invoiceFinePrint";
@@ -187,20 +187,27 @@ function PartyLines({ title, p }: { title: string; p: PartyBlock }) {
 }
 
 /** Full-page invoice: red QuickBooks-style layout with Bill To / Ship To. */
-function FullInvoice({
-  sale,
+export function FullInvoice({
+  sale: saleProp,
+  quote,
   company,
-  signature,
+  signature = null,
+  finePrint = INVOICE_FINE_PRINT,
 }: {
-  sale: Sale;
+  sale: Sale | null;
+  /** Render a quote instead of an invoice (same layout, no payment/due info). */
+  quote?: Quote;
   company: Company | null;
-  signature: SignatureInfo | null;
+  signature?: SignatureInfo | null;
+  finePrint?: string;
 }) {
+  const isQuote = !!quote;
+  const sale = (quote ?? saleProp) as Sale;
   const { bill, ship } = invoiceParties(sale);
   const red = "bg-[#e31b24] text-white";
   const cols = "grid-cols-[minmax(0,5rem)_minmax(0,1fr)_2rem_4rem_4.75rem] sm:grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_2.5rem_5rem_6rem]";
   const created = new Date(sale.createdAt).toLocaleDateString("en-US", { timeZone: "America/Chicago" });
-  const owing = sale.status === "INVOICED" && (sale.amountPaidCents ?? 0) < sale.totalCents;
+  const owing = !isQuote && sale.status === "INVOICED" && (sale.amountPaidCents ?? 0) < sale.totalCents;
   const balance = sale.totalCents - (sale.amountPaidCents ?? 0);
   const listSub = sale.listSubtotalCents || sale.subtotalCents;
   const saved = listSub - (sale.subtotalCents - sale.discountCents);
@@ -231,20 +238,28 @@ function FullInvoice({
         </div>
         <div className="space-y-1.5 text-[11px]">
           <div className={`${red} px-2 py-1.5 text-sm font-bold`}>
-            INVOICE {sale.websiteOrderNumber || sale.number}
+            {isQuote ? `QUOTE Q-${sale.number}` : `INVOICE ${sale.websiteOrderNumber || sale.number}`}
           </div>
           <div className={`${red} px-2 py-1.5`}>
             <b>DATE</b> {created}
-            {sale.termsSnapshot || !sale.dueDate ? (
+            {isQuote ? (
+              <>
+                {"  "}
+                <b>VALID UNTIL</b>{" "}
+                {new Date(new Date(sale.createdAt).getTime() + 30 * 86400000).toLocaleDateString("en-US", { timeZone: "America/Chicago" })}
+              </>
+            ) : sale.termsSnapshot || !sale.dueDate ? (
               <>
                 {"  "}
                 <b>TERMS</b> {sale.termsSnapshot || "Due on receipt"}
               </>
             ) : null}
           </div>
-          <div className={`${red} px-2 py-1.5`}>
-            <b>DUE DATE</b> {sale.dueDate ? formatDateOnly(sale.dueDate) : created}
-          </div>
+          {!isQuote && (
+            <div className={`${red} px-2 py-1.5`}>
+              <b>DUE DATE</b> {sale.dueDate ? formatDateOnly(sale.dueDate) : created}
+            </div>
+          )}
           {sale.customerTaxExemptSnapshot ? <div className="text-zinc-500">Tax-exempt sale</div> : null}
         </div>
       </div>
@@ -280,7 +295,7 @@ function FullInvoice({
       </div>
 
       <div className="receipt-line mt-4 grid items-start gap-4 sm:grid-cols-2">
-        <p className="order-2 text-[10px] leading-snug sm:order-1">{INVOICE_FINE_PRINT}</p>
+        <p className="order-2 text-[10px] leading-snug sm:order-1">{finePrint}</p>
         <div className="order-1 sm:order-2">
           <div className="space-y-0.5 px-2">
             <div className="flex justify-between"><span>SUBTOTAL</span><span>{formatMoney(sale.subtotalCents)}</span></div>
@@ -288,7 +303,7 @@ function FullInvoice({
               <div className="flex justify-between"><span>DISCOUNT</span><span>−{formatMoney(sale.discountCents)}</span></div>
             )}
             <div className="flex justify-between">
-              <span>TAX{sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}</span>
+              <span>TAX{sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)}${isQuote ? " est." : ""})` : isQuote ? " (est.)" : ""}</span>
               <span>{formatMoney(sale.taxCents)}</span>
             </div>
             {sale.shippingCents > 0 && (
@@ -298,7 +313,7 @@ function FullInvoice({
             {owing && (sale.amountPaidCents ?? 0) > 0 && (
               <div className="flex justify-between"><span>PAID</span><span>−{formatMoney(sale.amountPaidCents ?? 0)}</span></div>
             )}
-            {!owing && (
+            {!owing && !isQuote && (
               <div className="flex justify-between text-zinc-600">
                 <span>
                   {sale.paymentMethod === "CHECK" && sale.checkNumber
@@ -309,8 +324,8 @@ function FullInvoice({
               </div>
             )}
           </div>
-          <div className={`mt-1.5 flex items-center justify-between px-2 py-2 ${owing ? red : "bg-[#3d8b2f] text-white"}`}>
-            <span>{owing ? "TOTAL DUE" : "PAID IN FULL"}</span>
+          <div className={`mt-1.5 flex items-center justify-between px-2 py-2 ${owing || isQuote ? red : "bg-[#3d8b2f] text-white"}`}>
+            <span>{isQuote ? "ESTIMATED TOTAL" : owing ? "TOTAL DUE" : "PAID IN FULL"}</span>
             <span className="text-base font-bold">{formatMoney(owing ? balance : sale.totalCents)}</span>
           </div>
           {saved > 0 && (
@@ -333,7 +348,7 @@ function FullInvoice({
           </p>
         </div>
       )}
-      <p className="mt-4 font-bold text-[#e31b24]">Thank you for your business!</p>
+      <p className="mt-4 font-bold text-[#e31b24]">{isQuote ? "Thank you for your interest!" : "Thank you for your business!"}</p>
     </div>
   );
 }
