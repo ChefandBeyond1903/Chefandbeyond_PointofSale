@@ -16,6 +16,27 @@ type Row = {
   onHand: number;
 };
 
+type PoItem = {
+  productId: string | null;
+  nameSnapshot: string;
+  skuSnapshot: string;
+  description: string;
+  quantity: number;
+  unitCostCents: number;
+  customerProject: string;
+  klass: string;
+};
+type OpenPo = {
+  id: string;
+  poNumber: string;
+  vendor: string;
+  status: string;
+  subtotalCents: number;
+  poDate: string;
+  items: { quantity: number; receivedQuantity: number }[];
+  _count: { items: number; bills: number };
+};
+
 const PO_DRAFT_KEY = "cbpos.poDraft";
 const NO_VENDOR = "(No vendor)";
 
@@ -42,6 +63,19 @@ export function ReorderView({ userId }: { userId: string }) {
   const [vendor, setVendor] = useState("");
   const [lowOnly, setLowOnly] = useState(true);
   const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [qtyOverride, setQtyOverride] = useState<Record<string, number>>({});
+  const [freightByVendor, setFreightByVendor] = useState<Map<string, number>>(new Map());
+  const [dialog, setDialog] = useState<{ vendor: string; rows: Row[]; pos: OpenPo[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<{ vendors: { name: string; freightMinimumCents: number }[] }>("/api/vendors")
+      .then((res) =>
+        setFreightByVendor(new Map(res.vendors.map((v) => [v.name.trim().toLowerCase(), v.freightMinimumCents ?? 0]))),
+      )
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -94,9 +128,74 @@ export function ReorderView({ userId }: { userId: string }) {
     }
   }
 
-  function createPo(v: string, list: Row[]) {
-    const low = list.filter(isLow);
-    if (low.length === 0) return;
+  const effectiveQty = (r: Row) => qtyOverride[r.id] ?? suggestedQty(r);
+  const freightMin = (v: string) => freightByVendor.get(v.trim().toLowerCase()) ?? 0;
+
+  function toggle(id: string) {
+    setSelected((cur) => {
+      const n = new Set(cur);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+  function setMany(list: Row[], on: boolean) {
+    setSelected((cur) => {
+      const n = new Set(cur);
+      for (const r of list) {
+        if (on) n.add(r.id);
+        else n.delete(r.id);
+      }
+      return n;
+    });
+  }
+
+  function lineFor(r: Row) {
+    return {
+      productId: r.id,
+      productService: r.name,
+      sku: r.sku,
+      description: "",
+      quantity: effectiveQty(r),
+      rateCents: r.costCents,
+      customerProject: "",
+      klass: "",
+    };
+  }
+
+  /** Start a PO from the selected items — asks first if an open order for this vendor exists. */
+  async function startPo(v: string, list: Row[]) {
+    const chosen = list.filter((r) => selected.has(r.id));
+    if (chosen.length === 0) return;
+    setError(null);
+    if (v !== NO_VENDOR) {
+      setBusy(true);
+      try {
+        const res = await api<{ purchaseOrders: OpenPo[] }>(
+          `/api/purchase-orders?vendor=${encodeURIComponent(v)}&take=100`,
+        );
+        // Only orders nothing has been received/billed on — adding lines to a
+        // partly received order would lose its received counts.
+        const open = res.purchaseOrders.filter(
+          (po) =>
+            (po.status === "OPEN" || po.status === "SENT") &&
+            po._count.bills === 0 &&
+            po.items.every((i) => i.receivedQuantity === 0),
+        );
+        if (open.length > 0) {
+          setDialog({ vendor: v, rows: chosen, pos: open });
+          return;
+        }
+      } catch {
+        // Couldn't check — fall through to a new order rather than block.
+      } finally {
+        setBusy(false);
+      }
+    }
+    createNewPo(v, chosen);
+  }
+
+  function createNewPo(v: string, chosen: Row[]) {
     try {
       if (
         localStorage.getItem(PO_DRAFT_KEY) &&
@@ -104,16 +203,9 @@ export function ReorderView({ userId }: { userId: string }) {
       ) {
         return;
       }
-      const itemLines = low.map((r) => ({
+      const itemLines = chosen.map((r) => ({
         key: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()),
-        productId: r.id,
-        productService: r.name,
-        sku: r.sku,
-        description: "",
-        quantity: suggestedQty(r),
-        rateCents: r.costCents,
-        customerProject: "",
-        klass: "",
+        ...lineFor(r),
       }));
       localStorage.setItem(
         PO_DRAFT_KEY,
@@ -124,6 +216,36 @@ export function ReorderView({ userId }: { userId: string }) {
       return;
     }
     router.push("/purchase-orders/new");
+  }
+
+  async function addToPo(po: OpenPo, chosen: Row[]) {
+    setBusy(true);
+    setError(null);
+    try {
+      const { purchaseOrder } = await api<{ purchaseOrder: { items: PoItem[] } }>(`/api/purchase-orders/${po.id}`);
+      const lines = purchaseOrder.items.map((i) => ({
+        productId: i.productId,
+        productService: i.nameSnapshot,
+        sku: i.skuSnapshot,
+        description: i.description,
+        quantity: i.quantity,
+        rateCents: i.unitCostCents,
+        customerProject: i.customerProject,
+        klass: i.klass,
+      }));
+      for (const r of chosen) {
+        const add = lineFor(r);
+        const hit = lines.find((l) => l.productId === r.id);
+        if (hit) hit.quantity += add.quantity;
+        else lines.push(add);
+      }
+      await api(`/api/purchase-orders/${po.id}`, { method: "PATCH", body: JSON.stringify({ itemLines: lines }) });
+      router.push(`/purchase-orders/${po.id}`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not add to that order");
+      setDialog(null);
+      setBusy(false);
+    }
   }
 
   return (
@@ -183,40 +305,74 @@ export function ReorderView({ userId }: { userId: string }) {
       )}
 
       {groups.map(([v, list]) => {
-        const lowN = list.filter(isLow).length;
+        const lowRows = list.filter(isLow);
+        const lowN = lowRows.length;
+        const sel = list.filter((r) => selected.has(r.id));
+        const totalCents = sel.reduce((sum, r) => sum + effectiveQty(r) * r.costCents, 0);
+        const min = freightMin(v);
+        const allLowSelected = lowN > 0 && lowRows.every((r) => selected.has(r.id));
         return (
           <section key={v} className="card mb-4 overflow-hidden">
-            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 bg-zinc-50 px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-100 bg-zinc-50 px-4 py-2.5">
               <h2 className="font-semibold">{v}</h2>
               <span className="text-xs text-zinc-500">
                 {list.length} product{list.length === 1 ? "" : "s"}
                 {lowN ? ` · ${lowN} low` : ""}
               </span>
-              <button
-                className="btn-primary ml-auto text-sm"
-                disabled={lowN === 0}
-                onClick={() => createPo(v, list)}
-                title={lowN === 0 ? "Nothing low for this vendor" : "Start a purchase order with the low items"}
-              >
-                Create purchase order{lowN ? ` (${lowN})` : ""}
-              </button>
+              {lowN > 0 && (
+                <button className="text-xs text-indigo-600 underline" onClick={() => setMany(lowRows, !allLowSelected)}>
+                  {allLowSelected ? "Unselect low items" : "Select all low items"}
+                </button>
+              )}
+              <div className="ml-auto flex flex-wrap items-center gap-3">
+                {sel.length > 0 && (
+                  <span className="text-sm">
+                    <span className="text-zinc-500">{sel.length} selected: </span>
+                    <span className="font-semibold">{formatMoney(totalCents)}</span>
+                    {min > 0 && (
+                      <span className={totalCents >= min ? "ml-2 text-xs text-green-700" : "ml-2 text-xs text-amber-700"}>
+                        {totalCents >= min
+                          ? `✓ free freight (min ${formatMoney(min)})`
+                          : `${formatMoney(min - totalCents)} more for free freight (min ${formatMoney(min)})`}
+                      </span>
+                    )}
+                  </span>
+                )}
+                <button
+                  className="btn-primary text-sm"
+                  disabled={sel.length === 0 || busy}
+                  onClick={() => startPo(v, list)}
+                >
+                  {busy ? "Checking…" : `Create purchase order${sel.length ? ` (${sel.length})` : ""}`}
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
                   <tr>
-                    <th className="px-4 py-2">Product</th>
+                    <th className="w-8 px-4 py-2" />
+                    <th className="px-2 py-2">Product</th>
                     <th className="px-2 py-2 text-right">On hand</th>
                     <th className="px-2 py-2 text-right">Reorder point</th>
                     <th className="px-2 py-2 text-right">Keep in stock</th>
                     <th className="px-2 py-2 text-right">Cost</th>
-                    <th className="px-4 py-2" />
+                    <th className="px-2 py-2 text-right">Order</th>
+                    <th className="px-4 py-2 text-right">Line total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.map((r) => (
                     <tr key={r.id} className={`border-t border-zinc-100 ${isLow(r) ? "bg-amber-50/60" : ""}`}>
                       <td className="px-4 py-2">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(r.id)}
+                          onChange={() => toggle(r.id)}
+                          aria-label={`Select ${r.name}`}
+                        />
+                      </td>
+                      <td className="px-2 py-2">
                         <div className="font-medium">{r.name}</div>
                         <div className="text-xs text-zinc-500">{r.sku}</div>
                       </td>
@@ -241,12 +397,18 @@ export function ReorderView({ userId }: { userId: string }) {
                         />
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums text-zinc-500">{formatMoney(r.costCents)}</td>
-                      <td className="px-4 py-2 text-right">
-                        {isLow(r) ? (
-                          <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                            Reorder {suggestedQty(r)}
-                          </span>
-                        ) : null}
+                      <td className="px-2 py-2 text-right">
+                        <NumField
+                          key={`o-${r.id}-${effectiveQty(r)}`}
+                          value={effectiveQty(r)}
+                          onCommit={(n) => setQtyOverride((cur) => ({ ...cur, [r.id]: n }))}
+                        />
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {formatMoney(effectiveQty(r) * r.costCents)}
+                        {isLow(r) && (
+                          <div className="mt-0.5 text-[10px] font-medium uppercase text-amber-700">Low</div>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -256,6 +418,69 @@ export function ReorderView({ userId }: { userId: string }) {
           </section>
         );
       })}
+
+      {dialog && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
+          onClick={() => !busy && setDialog(null)}
+        >
+          <div className="card w-full max-w-lg p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-1 text-base font-semibold">
+              {dialog.vendor} already has {dialog.pos.length === 1 ? "an open order" : "open orders"}
+            </h3>
+            <p className="mb-3 text-sm text-zinc-500">
+              Add the {dialog.rows.length} selected item{dialog.rows.length === 1 ? "" : "s"} (
+              {formatMoney(dialog.rows.reduce((sum, r) => sum + effectiveQty(r) * r.costCents, 0))}) to one of
+              these, or start a separate order — your call.
+            </p>
+            <div className="mb-3 space-y-2">
+              {dialog.pos.map((po) => {
+                const combined =
+                  po.subtotalCents + dialog.rows.reduce((sum, r) => sum + effectiveQty(r) * r.costCents, 0);
+                const min = freightMin(dialog.vendor);
+                return (
+                  <div key={po.id} className="flex items-center gap-3 rounded border border-zinc-200 p-2.5 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium">{po.poNumber}</div>
+                      <div className="text-xs text-zinc-500">
+                        {po.status} · {new Date(po.poDate).toLocaleDateString()} · {po._count.items} item
+                        {po._count.items === 1 ? "" : "s"} · {formatMoney(po.subtotalCents)}
+                      </div>
+                      <div className="text-xs text-zinc-500">
+                        With these: {formatMoney(combined)}
+                        {min > 0 && (
+                          <span className={combined >= min ? " text-green-700" : " text-amber-700"}>
+                            {combined >= min ? " — free freight ✓" : ` — ${formatMoney(min - combined)} short of free freight`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button className="btn-secondary text-sm" disabled={busy} onClick={() => addToPo(po, dialog.rows)}>
+                      Add to this order
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex gap-2">
+              <button
+                className="btn-secondary flex-1"
+                disabled={busy}
+                onClick={() => {
+                  const d = dialog;
+                  setDialog(null);
+                  createNewPo(d.vendor, d.rows);
+                }}
+              >
+                Create a new order instead
+              </button>
+              <button className="btn-ghost flex-1" disabled={busy} onClick={() => setDialog(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
