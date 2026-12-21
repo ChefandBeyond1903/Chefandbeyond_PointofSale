@@ -21,12 +21,13 @@ export async function GET(req: NextRequest) {
     const storeId = user.role === "ADMIN" ? requestedStore : scoped;
     const noStoreAssigned = scoped === "__none__";
 
-    // Same filter as /api/reports/summary's P&L totals (status COMPLETED,
-    // paidAt-based) so this report's KY + TN + unassigned always reconciles
-    // exactly with the "sales tax collected" figure shown there.
+    // Counted by INVOICE date (createdAt), not payment date: sales tax is owed for
+    // the period the sale was made, so an invoice written in October and paid in
+    // November belongs to October's filing. (The P&L is paidAt-based, so this can
+    // differ from it when an invoice is paid in a later month.) Completed sales only.
     const where: Prisma.SaleWhereInput = {
       status: "COMPLETED",
-      paidAt: { gte: from, lte: to },
+      createdAt: { gte: from, lte: to },
     };
     if (storeId) where.storeId = storeId;
 
