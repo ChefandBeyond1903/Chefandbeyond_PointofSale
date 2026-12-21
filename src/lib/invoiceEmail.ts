@@ -13,6 +13,9 @@ export type EmailSale = {
   customerCompanySnapshot: string;
   customerLocationSnapshot: string;
   customerAddressSnapshot: string;
+  customerPhoneSnapshot?: string;
+  customerBillingAddressSnapshot?: string;
+  customer?: { name?: string | null; company?: string | null; phone?: string | null; address?: string | null } | null;
   customerTaxExemptSnapshot: boolean;
   termsSnapshot: string | null;
   dueDate: Date | null;
@@ -28,6 +31,7 @@ export type EmailSale = {
   checkNumber: string | null;
   items: {
     quantity: number;
+    skuSnapshot?: string | null;
     nameSnapshot: string;
     unitPriceCents: number;
     discountCents: number;

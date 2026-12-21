@@ -455,6 +455,9 @@ model Sale {
   customerEmailSnapshot    String    @default("")
   customerPhoneSnapshot    String    @default("")
   customerAddressSnapshot  String    @default("")
+  // The customer's main (billing) address, kept when a different ship-to
+  // replaces customerAddressSnapshot. "" = same as the ship-to.
+  customerBillingAddressSnapshot String @default("")
   // The chosen ship-to location's label, when the customer has more than one.
   customerLocationSnapshot String    @default("")
 

@@ -276,6 +276,12 @@ body {
   body:has(#receipt) #receipt.receipt-full hr {
     border-style: solid;
   }
+  /* Keep the red bands when printing. */
+  .inv-full,
+  .inv-full * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   body:has(#receipt) #receipt.receipt-full img {
     height: 56px;
   }

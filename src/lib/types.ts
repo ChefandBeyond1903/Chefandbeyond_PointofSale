@@ -509,6 +509,7 @@ export interface Sale {
   customerEmailSnapshot?: string;
   customerPhoneSnapshot?: string;
   customerAddressSnapshot?: string;
+  customerBillingAddressSnapshot?: string;
   customerLocationSnapshot?: string;
   // KY/TN delivery-based tax jurisdiction. Blank on sales rung at a store
   // outside that scheme (see src/lib/taxJurisdiction.ts).

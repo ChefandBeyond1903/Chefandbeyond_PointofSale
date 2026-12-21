@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { formatBps, formatMoney } from "@/lib/money";
 import { INVOICE_FINE_PRINT } from "@/lib/invoiceFinePrint";
+import { invoiceParties, type PartyBlock } from "@/lib/invoiceParties";
 import { LOGO_PNG_BASE64, LOGO_ASPECT } from "@/lib/logoPng";
 import {
   balanceDueCents,
@@ -10,11 +11,12 @@ import {
   type EmailSale,
 } from "@/lib/invoiceEmail";
 
-const NAVY = rgb(0.122, 0.165, 0.235);
+const RED = rgb(0.886, 0.106, 0.141);
 const GREEN = rgb(0.239, 0.545, 0.184);
+const WHITE = rgb(1, 1, 1);
 const GRAY = rgb(0.42, 0.45, 0.5);
-const LIGHT = rgb(0.93, 0.94, 0.96);
-const INK = rgb(0.15, 0.19, 0.25);
+const RULE = rgb(0.85, 0.86, 0.88);
+const INK = rgb(0.12, 0.14, 0.18);
 
 // pdf-lib's built-in fonts only encode WinAnsi — swap anything outside it.
 const clean = (s: string) =>
@@ -49,7 +51,7 @@ export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): P
 
   const W = 612;
   const H = 792;
-  const M = 48;
+  const M = 40;
   const right = W - M;
   let page!: PDFPage;
   let y = 0;
@@ -61,11 +63,29 @@ export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): P
     page.drawText(c, { x: xr - f.widthOfTextAtSize(c, size), y, size, font: f, color });
   };
 
+  // Table columns.
+  const modelX = M + 8;
+  const descX = M + 112;
+  const qtyR = right - 158;
+  const rateR = right - 86;
+  const amtR = right - 8;
+  const descW = qtyR - 34 - descX;
+
+  const drawHead = () => {
+    page.drawRectangle({ x: M, y: y - 7, width: right - M, height: 22, color: RED });
+    text("MODEL #", modelX, 8.5, bold, WHITE);
+    text("DESCRIPTION", descX, 8.5, bold, WHITE);
+    textRight("QTY", qtyR, 8.5, bold, WHITE);
+    textRight("RATE", rateR, 8.5, bold, WHITE);
+    textRight("AMOUNT", amtR, 8.5, bold, WHITE);
+    y -= 26;
+  };
+
   const newPage = (first = false) => {
     page = pdf.addPage([W, H]);
-    page.drawRectangle({ x: 0, y: H - 8, width: W, height: 8, color: GREEN });
     y = H - 44;
     if (first) return;
+    page.drawRectangle({ x: 0, y: H - 10, width: W, height: 10, color: RED });
     text(`Invoice ${invoiceLabel(sale)} (continued)`, M, 10, bold, GRAY);
     y -= 26;
   };
@@ -75,61 +95,78 @@ export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): P
 
   newPage(true);
 
-  // Header: logo left, invoice title right.
-  const logoW = 150;
-  const logoH = logoW / LOGO_ASPECT;
-  page.drawImage(logo, { x: M, y: y - logoH + 6, width: logoW, height: logoH });
-  textRight("INVOICE", right, 24, bold, NAVY);
-  y -= 20;
-  textRight(invoiceLabel(sale), right, 12, font, GRAY);
-  y -= 16;
-  textRight(sale.createdAt.toLocaleDateString("en-US", { timeZone: "America/Chicago" }), right, 10, font, GRAY);
-  y -= logoH - 22;
-
-  // From / Bill to.
-  y -= 14;
+  // Top: our details on the left, logo on the right.
   const storeName = sale.storeNameSnapshot || company?.name || "Chef and Beyond";
   const address = sale.storeAddressSnapshot || company?.address || "";
   const phone = sale.storePhoneSnapshot || company?.phone || "";
-  const topY = y;
-  text(storeName, M, 10, bold, NAVY);
-  y -= 13;
+  const logoW = 190;
+  const logoH = logoW / LOGO_ASPECT;
+  page.drawImage(logo, { x: right - logoW, y: y - logoH + 12, width: logoW, height: logoH });
+  text(storeName, M, 10.5, bold);
+  y -= 14;
   for (const l of [address, phone, company?.email, company?.website].filter(Boolean) as string[]) {
-    for (const w of wrap(l, font, 9, 230)) {
-      text(w, M, 9, font, GRAY);
-      y -= 12;
+    for (const w of wrap(l, font, 9.5, 240)) {
+      text(w, M, 9.5);
+      y -= 12.5;
     }
   }
-  const leftEnd = y;
+  y = Math.min(y, H - 44 - logoH + 12) - 22;
 
-  y = topY;
-  const col = 330;
-  text("BILL TO", col, 8, bold, GRAY);
-  y -= 13;
-  const billTo = [
-    sale.customerCompanySnapshot || sale.customerNameSnapshot,
-    sale.customerCompanySnapshot && sale.customerNameSnapshot !== sale.customerCompanySnapshot
-      ? sale.customerNameSnapshot
-      : "",
-    sale.customerLocationSnapshot,
-    sale.customerLocationSnapshot ? sale.customerAddressSnapshot : "",
-  ].filter(Boolean);
-  billTo.forEach((l, i) => {
-    for (const w of wrap(l, i === 0 ? bold : font, 10, right - col)) {
-      text(w, col, 10, i === 0 ? bold : font, i === 0 ? INK : GRAY);
-      y -= 13;
+  // Bill to / Ship to on the left, invoice number box on the right.
+  const { bill, ship } = invoiceParties(sale);
+  const partyTop = y;
+  const colW = 150;
+  const drawParty = (title: string, p: PartyBlock, x: number): number => {
+    let yy = partyTop;
+    page.drawText(title, { x, y: yy, size: 9, font: bold, color: INK });
+    yy -= 15;
+    const lines: [string, PDFFont][] = [];
+    if (p.business) lines.push([p.business, bold]);
+    if (p.label) lines.push([p.label, font]);
+    if (p.contact) lines.push([`Attn: ${p.contact}`, font]);
+    if (p.phone) lines.push([p.phone, font]);
+    if (p.address) lines.push([p.address, font]);
+    for (const [l, f] of lines) {
+      for (const w of wrap(l, f, 9.5, colW)) {
+        page.drawText(w, { x, y: yy, size: 9.5, font: f, color: INK });
+        yy -= 12.5;
+      }
     }
-  });
-  if (sale.dueDate) {
-    y -= 2;
-    text(`${sale.termsSnapshot ? `${sale.termsSnapshot} - ` : ""}Due ${dateOnly(sale.dueDate)}`, col, 10, bold, NAVY);
-    y -= 13;
-  }
+    return yy;
+  };
+  const billEnd = drawParty("BILL TO", bill, M);
+  const shipEnd = drawParty("SHIP TO", ship, M + colW + 14);
+
+  const bx = 372;
+  const band = (label: string, h: number, top: number, parts: [string, string][]) => {
+    page.drawRectangle({ x: bx, y: top - h, width: right - bx, height: h, color: RED });
+    let xx = bx + 8;
+    const ty = top - h / 2 - 4;
+    if (label) {
+      page.drawText(label, { x: xx, y: ty, size: 13, font: bold, color: WHITE });
+      return;
+    }
+    for (const [k, v] of parts) {
+      page.drawText(k, { x: xx, y: ty, size: 8.5, font: bold, color: WHITE });
+      xx += bold.widthOfTextAtSize(k, 8.5) + 4;
+      page.drawText(clean(v), { x: xx, y: ty, size: 8.5, font, color: WHITE });
+      xx += font.widthOfTextAtSize(clean(v), 8.5) + 12;
+    }
+  };
+  const created = sale.createdAt.toLocaleDateString("en-US", { timeZone: "America/Chicago" });
+  const terms = sale.termsSnapshot || (sale.dueDate ? "" : "Due on receipt");
+  const dueText = sale.dueDate ? dateOnly(sale.dueDate) : created;
+  band(`INVOICE ${invoiceLabel(sale).replace(/^#/, "")}`, 28, partyTop + 12, []);
+  band("", 24, partyTop - 20, [["DATE", created], ...(terms ? ([["TERMS", terms]] as [string, string][]) : [])]);
+  band("", 24, partyTop - 50, [["DUE DATE", dueText]]);
+  let boxEnd = partyTop - 74;
   if (sale.customerTaxExemptSnapshot) {
-    text("Tax-exempt sale", col, 9, font, GRAY);
-    y -= 12;
+    page.drawText("Tax-exempt sale", { x: bx + 2, y: boxEnd - 10, size: 9, font, color: GRAY });
+    boxEnd -= 16;
   }
-  y = Math.min(y, leftEnd) - 14;
+  y = Math.min(billEnd, shipEnd, boxEnd) - 14;
+  page.drawRectangle({ x: M, y, width: bx - M - 8, height: 4, color: RED });
+  y -= 24;
 
   if (sale.note) {
     for (const w of wrap(sale.note, font, 9, right - M)) {
@@ -141,89 +178,74 @@ export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): P
   }
 
   // Items table.
-  const qtyX = M + 6;
-  const descX = M + 44;
-  const amtR = right - 6;
-  const drawHead = () => {
-    page.drawRectangle({ x: M, y: y - 6, width: right - M, height: 22, color: LIGHT });
-    text("QTY", qtyX, 8, bold, GRAY);
-    text("DESCRIPTION", descX, 8, bold, GRAY);
-    textRight("AMOUNT", amtR, 8, bold, GRAY);
-    y -= 24;
-  };
-  ensure(60);
+  ensure(70);
   drawHead();
   for (const it of sale.items) {
     const net = it.unitPriceCents * it.quantity - it.discountCents;
-    const lines = wrap(it.nameSnapshot, font, 10, amtR - descX - 70);
+    const modelLines = it.skuSnapshot ? wrap(it.skuSnapshot, bold, 9.5, descX - modelX - 8) : [];
+    const lines = wrap(it.nameSnapshot, font, 9.5, descW);
     const subs: string[] = [];
-    if (it.discountCents > 0) {
-      subs.push(`${formatMoney(it.unitPriceCents)} each - discounted - ${formatMoney(it.discountCents)}`);
-    }
+    if (it.discountCents > 0) subs.push(`Discount on this line: - ${formatMoney(it.discountCents)}`);
     if (it.serialNumber) subs.push(`S/N: ${it.serialNumber}`);
-    const h = lines.length * 13 + subs.length * 11 + 10;
+    const h = Math.max(modelLines.length, lines.length) * 12.5 + subs.length * 11 + 12;
     if (y - h < M + 20) {
       newPage();
       drawHead();
     }
-    text(String(it.quantity), qtyX, 10);
-    lines.forEach((l, i) => {
-      page.drawText(l, { x: descX, y: y - i * 13, size: 10, font, color: INK });
-    });
-    textRight(formatMoney(net), amtR, 10, bold);
-    y -= lines.length * 13;
+    modelLines.forEach((l, i) => page.drawText(l, { x: modelX, y: y - i * 12.5, size: 9.5, font: bold, color: INK }));
+    lines.forEach((l, i) => page.drawText(l, { x: descX, y: y - i * 12.5, size: 9.5, font, color: INK }));
+    textRight(String(it.quantity), qtyR, 9.5);
+    textRight(formatMoney(it.unitPriceCents), rateR, 9.5);
+    textRight(formatMoney(net), amtR, 9.5);
+    y -= Math.max(modelLines.length, lines.length) * 12.5;
     for (const s of subs) {
       text(s, descX, 8, font, GRAY);
       y -= 11;
     }
     y -= 4;
-    page.drawLine({ start: { x: M, y: y + 2 }, end: { x: right, y: y + 2 }, thickness: 0.5, color: LIGHT });
-    y -= 8;
-  }
-
-  // Totals.
-  const balance = balanceDueCents(sale);
-  const paid = sale.amountPaidCents ?? 0;
-  const tRows: [string, string, boolean][] = [["Subtotal", formatMoney(sale.subtotalCents), false]];
-  if (sale.discountCents !== 0) tRows.push(["Discount", `- ${formatMoney(sale.discountCents)}`, false]);
-  tRows.push([
-    `Tax${sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}`,
-    formatMoney(sale.taxCents),
-    false,
-  ]);
-  if (sale.shippingCents > 0) tRows.push(["Shipping", formatMoney(sale.shippingCents), false]);
-  tRows.push(["Total", formatMoney(sale.totalCents), true]);
-  if (sale.status === "INVOICED" && paid > 0) tRows.push(["Paid", `- ${formatMoney(paid)}`, false]);
-
-  ensure(tRows.length * 16 + 70);
-  y -= 6;
-  const tx = 340;
-  for (const [label, value, strong] of tRows) {
-    text(label, tx, strong ? 11 : 10, strong ? bold : font, strong ? NAVY : GRAY);
-    textRight(value, right - 6, strong ? 11 : 10, strong ? bold : font, strong ? NAVY : INK);
-    y -= 16;
-  }
-  y -= 4;
-  const owing = balance > 0;
-  page.drawRectangle({ x: tx - 8, y: y - 12, width: right - tx + 8, height: 30, color: owing ? NAVY : GREEN });
-  page.drawText(owing ? "BALANCE DUE" : "PAID IN FULL", {
-    x: tx, y: y - 1, size: 10, font: bold, color: rgb(1, 1, 1),
-  });
-  textRight(formatMoney(balance), right - 6, 14, bold, rgb(1, 1, 1));
-  y -= 40;
-
-  // Fine print.
-  ensure(70);
-  page.drawLine({ start: { x: M, y }, end: { x: right, y }, thickness: 0.5, color: LIGHT });
-  y -= 14;
-  for (const l of wrap(INVOICE_FINE_PRINT, font, 7.5, right - M)) {
-    ensure(10);
-    text(l, M, 7.5, font, GRAY);
+    page.drawLine({ start: { x: M, y: y + 2 }, end: { x: right, y: y + 2 }, thickness: 0.5, color: RULE });
     y -= 10;
   }
+
+  // Totals (right) with the fine print beside them (left), like the sample.
+  const balance = balanceDueCents(sale);
+  const paid = sale.amountPaidCents ?? 0;
+  const tRows: [string, string][] = [["SUBTOTAL", formatMoney(sale.subtotalCents)]];
+  if (sale.discountCents !== 0) tRows.push(["DISCOUNT", `-${formatMoney(sale.discountCents)}`]);
+  tRows.push([`TAX${sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}`, formatMoney(sale.taxCents)]);
+  if (sale.shippingCents > 0) tRows.push(["SHIPPING", formatMoney(sale.shippingCents)]);
+  tRows.push(["TOTAL", formatMoney(sale.totalCents)]);
+  if (sale.status === "INVOICED" && paid > 0) tRows.push(["PAID", `-${formatMoney(paid)}`]);
+
+  const fineW = 270;
+  const fine = wrap(INVOICE_FINE_PRINT, font, 8, fineW);
+  const totalsH = tRows.length * 17 + 20 + 34;
+  const fineH = fine.length * 10.5 + 8;
+  ensure(Math.max(totalsH, fineH) + 10);
   y -= 6;
-  ensure(14);
-  text("Thank you for your business!", M, 10, bold, NAVY);
+  const blockTop = y;
+
+  const tx = 340;
+  for (const [label, value] of tRows) {
+    text(label, tx + 4, 9.5);
+    textRight(value, amtR, 9.5);
+    y -= 17;
+  }
+  y -= 10;
+  const owing = balance > 0;
+  page.drawRectangle({ x: tx, y: y - 12, width: right - tx, height: 32, color: owing ? RED : GREEN });
+  page.drawText(owing ? "TOTAL DUE" : "PAID IN FULL", { x: tx + 8, y: y - 1, size: 10, font, color: WHITE });
+  textRight(formatMoney(owing ? balance : sale.totalCents), amtR + 2, 15, bold, WHITE);
+  const totalsEnd = y - 24;
+
+  y = blockTop;
+  for (const l of fine) {
+    text(l, M, 8, font, INK);
+    y -= 10.5;
+  }
+  y = Math.min(y, totalsEnd) - 14;
+  ensure(16);
+  text("Thank you for your business!", M, 10, bold, RED);
 
   return pdf.save();
 }

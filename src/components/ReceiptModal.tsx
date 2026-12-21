@@ -9,6 +9,7 @@ import { printThermalRoll } from "@/lib/printThermal";
 import { fetchInvoicePdfFile, isTouchDevice, sharePdfToPrint, useLockBodyScroll } from "@/lib/phonePrint";
 import { PrintPaperToggle, usePrintPaper } from "@/components/PrintPaperToggle";
 import type { Company, Sale } from "@/lib/types";
+import { invoiceParties, type PartyBlock } from "@/lib/invoiceParties";
 
 import { INVOICE_FINE_PRINT } from "@/lib/invoiceFinePrint";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
@@ -169,6 +170,174 @@ function cardLabel(sale: { paymentMethod: string; payments?: { method: string; c
   return `${p.cardBrand || "Card"} •••• ${p.cardLast4}`;
 }
 
+
+type SignatureInfo = { url: string; signedAt: string; signedByName: string };
+
+function PartyLines({ title, p }: { title: string; p: PartyBlock }) {
+  return (
+    <div className="min-w-0 break-words">
+      <div className="mb-1 text-[11px] font-bold tracking-wide">{title}</div>
+      {p.business ? <div className="font-semibold">{p.business}</div> : null}
+      {p.label ? <div>{p.label}</div> : null}
+      {p.contact ? <div>Attn: {p.contact}</div> : null}
+      {p.phone ? <div>{p.phone}</div> : null}
+      {p.address ? <div>{p.address}</div> : null}
+    </div>
+  );
+}
+
+/** Full-page invoice: red QuickBooks-style layout with Bill To / Ship To. */
+function FullInvoice({
+  sale,
+  company,
+  signature,
+}: {
+  sale: Sale;
+  company: Company | null;
+  signature: SignatureInfo | null;
+}) {
+  const { bill, ship } = invoiceParties(sale);
+  const red = "bg-[#e31b24] text-white";
+  const cols = "grid-cols-[minmax(0,5rem)_minmax(0,1fr)_2rem_4rem_4.75rem] sm:grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_2.5rem_5rem_6rem]";
+  const created = new Date(sale.createdAt).toLocaleDateString("en-US", { timeZone: "America/Chicago" });
+  const owing = sale.status === "INVOICED" && (sale.amountPaidCents ?? 0) < sale.totalCents;
+  const balance = sale.totalCents - (sale.amountPaidCents ?? 0);
+  const listSub = sale.listSubtotalCents || sale.subtotalCents;
+  const saved = listSub - (sale.subtotalCents - sale.discountCents);
+  return (
+    <div className="inv-full font-sans text-[11px] leading-snug text-zinc-900">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-semibold">{sale.storeNameSnapshot || company?.name || "Chef and Beyond"}</div>
+          {(sale.storeAddressSnapshot || company?.address) && <div>{sale.storeAddressSnapshot || company?.address}</div>}
+          {(sale.storePhoneSnapshot || company?.phone) && <div>{sale.storePhoneSnapshot || company?.phone}</div>}
+          {(sale.storeEmailSnapshot || company?.email) && <div>{sale.storeEmailSnapshot || company?.email}</div>}
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/logo-header.webp"
+          alt="Chef and Beyond"
+          style={{ height: 56, width: "auto" }}
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      </div>
+
+      <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_13.5rem]">
+        <div className="grid grid-cols-2 gap-3">
+          <PartyLines title="BILL TO" p={bill} />
+          <PartyLines title="SHIP TO" p={ship} />
+        </div>
+        <div className="space-y-1.5 text-[11px]">
+          <div className={`${red} px-2 py-1.5 text-sm font-bold`}>
+            INVOICE {sale.websiteOrderNumber || sale.number}
+          </div>
+          <div className={`${red} px-2 py-1.5`}>
+            <b>DATE</b> {created}
+            {sale.termsSnapshot || !sale.dueDate ? (
+              <>
+                {"  "}
+                <b>TERMS</b> {sale.termsSnapshot || "Due on receipt"}
+              </>
+            ) : null}
+          </div>
+          <div className={`${red} px-2 py-1.5`}>
+            <b>DUE DATE</b> {sale.dueDate ? formatDateOnly(sale.dueDate) : created}
+          </div>
+          {sale.customerTaxExemptSnapshot ? <div className="text-zinc-500">Tax-exempt sale</div> : null}
+        </div>
+      </div>
+      <div className="mt-3 h-1 bg-[#e31b24] sm:w-[calc(100%-14.5rem)]" />
+      {sale.note ? <p className="mt-2 whitespace-pre-line text-zinc-600">{sale.note}</p> : null}
+
+      <div className="mt-5">
+        <div className={`grid ${cols} gap-x-2 px-2 py-1.5 text-[10px] font-bold uppercase ${red}`}>
+          <span>Model #</span>
+          <span>Description</span>
+          <span className="text-right">Qty</span>
+          <span className="text-right">Rate</span>
+          <span className="text-right">Amount</span>
+        </div>
+        {sale.items.map((it) => {
+          const net = it.unitPriceCents * it.quantity - it.discountCents;
+          return (
+            <div key={it.id} className="receipt-line border-b border-zinc-300 px-2 py-1.5">
+              <div className={`grid ${cols} items-start gap-x-2`}>
+                <span className="break-words font-semibold">{it.skuSnapshot || ""}</span>
+                <span className="break-words">{it.nameSnapshot}</span>
+                <span className="text-right">{it.quantity}</span>
+                <span className="whitespace-nowrap text-right">{formatMoney(it.unitPriceCents)}</span>
+                <span className="whitespace-nowrap text-right">{formatMoney(net)}</span>
+              </div>
+              {it.discountCents > 0 && (
+                <div className="text-[10px] text-zinc-500">Discount on this line: − {formatMoney(it.discountCents)}</div>
+              )}
+              {it.serialNumber ? <div className="text-[10px] text-zinc-500">S/N: {it.serialNumber}</div> : null}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="receipt-line mt-4 grid items-start gap-4 sm:grid-cols-2">
+        <p className="order-2 text-[10px] leading-snug sm:order-1">{INVOICE_FINE_PRINT}</p>
+        <div className="order-1 sm:order-2">
+          <div className="space-y-0.5 px-2">
+            <div className="flex justify-between"><span>SUBTOTAL</span><span>{formatMoney(sale.subtotalCents)}</span></div>
+            {sale.discountCents !== 0 && (
+              <div className="flex justify-between"><span>DISCOUNT</span><span>−{formatMoney(sale.discountCents)}</span></div>
+            )}
+            <div className="flex justify-between">
+              <span>TAX{sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}</span>
+              <span>{formatMoney(sale.taxCents)}</span>
+            </div>
+            {sale.shippingCents > 0 && (
+              <div className="flex justify-between"><span>SHIPPING</span><span>{formatMoney(sale.shippingCents)}</span></div>
+            )}
+            <div className="flex justify-between"><span>TOTAL</span><span>{formatMoney(sale.totalCents)}</span></div>
+            {owing && (sale.amountPaidCents ?? 0) > 0 && (
+              <div className="flex justify-between"><span>PAID</span><span>−{formatMoney(sale.amountPaidCents ?? 0)}</span></div>
+            )}
+            {!owing && (
+              <div className="flex justify-between text-zinc-600">
+                <span>
+                  {sale.paymentMethod === "CHECK" && sale.checkNumber
+                    ? `Check #${sale.checkNumber}`
+                    : (cardLabel(sale) ?? sale.paymentMethod)}
+                </span>
+                <span>{formatMoney(sale.tenderedCents)}</span>
+              </div>
+            )}
+          </div>
+          <div className={`mt-1.5 flex items-center justify-between px-2 py-2 ${owing ? red : "bg-[#3d8b2f] text-white"}`}>
+            <span>{owing ? "TOTAL DUE" : "PAID IN FULL"}</span>
+            <span className="text-base font-bold">{formatMoney(owing ? balance : sale.totalCents)}</span>
+          </div>
+          {saved > 0 && (
+            <p className="mt-1 text-right font-semibold">
+              You saved {formatMoney(saved)}
+              {listSub > 0 ? ` (${Math.round((saved / listSub) * 100)}% off)` : ""}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {signature && (
+        <div className="receipt-line mt-4">
+          <p className="text-zinc-500">Customer received the item(s):</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={signature.url} alt="Customer signature" style={{ height: 56, width: "auto" }} />
+          <p className="text-[10px] text-zinc-500">
+            {signature.signedByName ? `Signed by ${signature.signedByName} — ` : "Signed — "}
+            {new Date(signature.signedAt).toLocaleString()}
+          </p>
+        </div>
+      )}
+      <p className="mt-4 font-bold text-[#e31b24]">Thank you for your business!</p>
+    </div>
+  );
+}
+
 /**
  * The receipt/invoice content, without the outer printable wrapper — shared
  * by the single-sale ReceiptModal (which wraps it in #receipt) and
@@ -207,6 +376,8 @@ export function ReceiptBody({
       alive = false;
     };
   }, [sale.id]);
+
+  if (paper === "full") return <FullInvoice sale={sale} company={company} signature={signature} />;
 
   return (
     <>
@@ -269,7 +440,7 @@ export function ReceiptBody({
           Amount. Narrow receipt: Qty | Description (model # and rate underneath) | Amount, so
           the amount column is as wide as its number needs. */}
       {(() => {
-        const full = paper === "full";
+        const full = false as boolean;
         const cols = full
           ? "grid-cols-[1.75rem_minmax(0,4.5rem)_minmax(0,1fr)_4rem_4.75rem] sm:grid-cols-[2.5rem_minmax(5rem,9rem)_minmax(0,1fr)_6rem_7rem]"
           : "grid-cols-[1.5rem_minmax(0,1fr)_auto]";

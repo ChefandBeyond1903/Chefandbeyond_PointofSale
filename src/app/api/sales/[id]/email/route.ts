@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const sale = await prisma.sale.findUnique({
       where: { id },
-      include: { items: true, salesperson: { select: { name: true } } },
+      include: { items: true, salesperson: { select: { name: true } }, customer: { select: { name: true, company: true, phone: true, address: true } } },
     });
     const scoped = scopeStoreId(actor);
     if (!sale || (scoped && sale.storeId !== scoped)) throw new HttpError(404, "Invoice not found");

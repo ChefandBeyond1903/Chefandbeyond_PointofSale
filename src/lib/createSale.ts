@@ -425,6 +425,9 @@ export async function createSale(user: SessionUser, raw: unknown) {
     let customerId: string | null = null;
     let cSnap = { name: "", company: "", email: "", phone: "", address: "" };
     let locationLabel = "";
+    // The customer's own address, kept as the billing address when a
+    // different ship-to replaces cSnap.address below.
+    let billingAddress = "";
     if (body.customerId) {
       let c = await tx.customer.findUnique({ where: { id: body.customerId } });
       if (!c) throw new HttpError(400, "Customer not found");
@@ -444,6 +447,7 @@ export async function createSale(user: SessionUser, raw: unknown) {
       }
       customerId = c.id;
       cSnap = { name: c.name, company: c.company, email: c.email, phone: c.phone, address: c.address };
+      billingAddress = c.address;
       // Charging to a specific ship-to location: its address/contact win.
       if (body.customerLocationId) {
         const loc = await tx.customerLocation.findUnique({
@@ -512,6 +516,7 @@ export async function createSale(user: SessionUser, raw: unknown) {
     // invoice's ship-to (same slot a saved customer location uses).
     if (body.shipToAddress) {
       locationLabel = "Ship to";
+      if (!billingAddress) billingAddress = cSnap.address;
       cSnap.address = body.shipToAddress;
     }
 
@@ -589,6 +594,7 @@ export async function createSale(user: SessionUser, raw: unknown) {
         customerEmailSnapshot: cSnap.email,
         customerPhoneSnapshot: cSnap.phone,
         customerAddressSnapshot: cSnap.address,
+        customerBillingAddressSnapshot: locationLabel && billingAddress !== cSnap.address ? billingAddress : "",
         customerLocationSnapshot: locationLabel,
         items: {
           create: computed.lines.map((l) => ({

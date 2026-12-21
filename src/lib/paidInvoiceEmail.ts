@@ -23,7 +23,7 @@ export async function sendPaidInvoiceEmail(opts: {
     if (!brevoConfigured()) return;
     const sale = await prisma.sale.findUnique({
       where: { id: opts.saleId },
-      include: { items: true, salesperson: { select: { name: true } } },
+      include: { items: true, salesperson: { select: { name: true } }, customer: { select: { name: true, company: true, phone: true, address: true } } },
     });
     if (!sale) return;
     const to = (sale.customerEmailSnapshot || opts.fallbackTo || "").trim();
