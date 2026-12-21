@@ -112,6 +112,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       });
       if (!cur || (scoped && cur.storeId !== scoped)) throw new HttpError(404, "Invoice not found");
       const fields = saleEditSchema.parse(raw);
+      let snapshotStore: { name: string; address: string; phone: string; email: string } | null = null;
 
       if (fields.number !== undefined) {
         if (fields.number === cur.number) {
@@ -120,6 +121,25 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           if (editor.role !== "ADMIN") throw new HttpError(403, "Only an admin can change an invoice number.");
           const taken = await prisma.sale.findUnique({ where: { number: fields.number }, select: { id: true } });
           if (taken) throw new HttpError(400, `Invoice #${fields.number} is already in use — pick a different number.`);
+        }
+      }
+
+      // Admin only: move the invoice to another store. The store's name/address/
+      // phone/email on the invoice follow; stock for tracked items moves with it.
+      let newStoreId: string | null = null;
+      if (fields.storeId !== undefined) {
+        if (fields.storeId === cur.storeId) {
+          delete fields.storeId;
+        } else {
+          if (editor.role !== "ADMIN") throw new HttpError(403, "Only an admin can change an invoice's store.");
+          if (cur.status === "REFUNDED" || cur.status === "VOIDED") {
+            throw new HttpError(400, `Can't move a ${cur.status.toLowerCase()} invoice to another store.`);
+          }
+          const st = await prisma.store.findUnique({ where: { id: fields.storeId } });
+          if (!st) throw new HttpError(400, "That store doesn't exist.");
+          newStoreId = st.id;
+          fields.storeId = st.id;
+          snapshotStore = st;
         }
       }
 
@@ -138,6 +158,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
 
       const data: Record<string, unknown> = {};
+      if (snapshotStore) {
+        data.storeNameSnapshot = snapshotStore.name;
+        data.storeAddressSnapshot = snapshotStore.address;
+        data.storePhoneSnapshot = snapshotStore.phone;
+        data.storeEmailSnapshot = snapshotStore.email;
+      }
       for (const k of Object.keys(fields) as (keyof typeof fields)[]) {
         if (k === "items" || k === "saleDate") continue;
         if (fields[k] !== undefined) data[k] = fields[k];
@@ -323,10 +349,35 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
 
       const sale = await prisma.$transaction(async (tx) => {
+        // Items stay as they are but the invoice moved store: shift their stock.
+        if (!itemsCreate && newStoreId) {
+          const ids = [...new Set(cur.items.map((i) => i.productId))];
+          const tracked = new Set(
+            (await tx.product.findMany({ where: { id: { in: ids }, trackStock: true }, select: { id: true } })).map(
+              (p) => p.id,
+            ),
+          );
+          for (const it of cur.items) {
+            if (!tracked.has(it.productId)) continue;
+            if (cur.storeId) {
+              await tx.storeInventory.upsert({
+                where: { productId_storeId: { productId: it.productId, storeId: cur.storeId } },
+                create: { productId: it.productId, storeId: cur.storeId, quantity: it.quantity },
+                update: { quantity: { increment: it.quantity } },
+              });
+            }
+            await tx.storeInventory.upsert({
+              where: { productId_storeId: { productId: it.productId, storeId: newStoreId } },
+              create: { productId: it.productId, storeId: newStoreId, quantity: -it.quantity },
+              update: { quantity: { decrement: it.quantity } },
+            });
+          }
+        }
         if (itemsCreate) {
           // Re-square inventory: put back what the old lines drew down, then
           // draw down what the new lines need (may net to nothing per product).
-          if (cur.storeId) {
+          const drawStoreId = newStoreId ?? cur.storeId;
+          if (cur.storeId || drawStoreId) {
             const allIds = [...new Set([...oldItems.map((i) => i.productId), ...itemsCreate.map((l) => l.productId as string)])];
             const tracked = new Set(
               (
@@ -337,7 +388,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
               ).map((p) => p.id),
             );
             for (const it of oldItems) {
-              if (!tracked.has(it.productId)) continue;
+              if (!tracked.has(it.productId) || !cur.storeId) continue;
               await tx.storeInventory.upsert({
                 where: { productId_storeId: { productId: it.productId, storeId: cur.storeId } },
                 create: { productId: it.productId, storeId: cur.storeId, quantity: it.quantity },
@@ -347,10 +398,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
             for (const l of itemsCreate) {
               const productId = l.productId as string;
               const quantity = l.quantity as number;
-              if (!tracked.has(productId)) continue;
+              if (!tracked.has(productId) || !drawStoreId) continue;
               await tx.storeInventory.upsert({
-                where: { productId_storeId: { productId, storeId: cur.storeId } },
-                create: { productId, storeId: cur.storeId, quantity: -quantity },
+                where: { productId_storeId: { productId, storeId: drawStoreId } },
+                create: { productId, storeId: drawStoreId, quantity: -quantity },
                 update: { quantity: { decrement: quantity } },
               });
             }

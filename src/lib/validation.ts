@@ -508,6 +508,8 @@ export const saleEditSchema = z.object({
   number: z.number().int().min(1).max(2_000_000_000).optional(),
   // Admin only: the invoice date (YYYY-MM-DD).
   saleDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  // Admin only: move the invoice to another store.
+  storeId: z.string().min(1).optional(),
   note: z.string().trim().max(2000).optional(),
   customerNameSnapshot: z.string().trim().max(200).optional(),
   customerCompanySnapshot: z.string().trim().max(200).optional(),

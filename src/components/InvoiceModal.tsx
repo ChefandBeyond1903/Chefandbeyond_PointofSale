@@ -114,9 +114,11 @@ export function InvoiceModal({
   const [editOpen, setEditOpen] = useState(false);
   const [editBusy, setEditBusy] = useState(false);
   const [salespeople, setSalespeople] = useState<Person[]>([]);
+  const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
   const [edit, setEdit] = useState({
     number: "",
     saleDate: "",
+    storeId: "",
     customerCompanySnapshot: "",
     customerNameSnapshot: "",
     customerEmailSnapshot: "",
@@ -140,6 +142,7 @@ export function InvoiceModal({
     setEdit({
       number: String(s.number ?? ""),
       saleDate: invoiceDateInput(s.createdAt),
+      storeId: s.storeId ?? "",
       customerCompanySnapshot: s.customerCompanySnapshot ?? "",
       customerNameSnapshot: s.customerNameSnapshot ?? "",
       customerEmailSnapshot: s.customerEmailSnapshot ?? "",
@@ -162,6 +165,11 @@ export function InvoiceModal({
     );
     setItemsTouched(false);
     setItemMenuIdx(null);
+    if (isAdmin && stores.length === 0) {
+      api<{ stores: { id: string; name: string }[] }>("/api/stores")
+        .then((r) => setStores(r.stores))
+        .catch(() => {});
+    }
     if (salespeople.length === 0) {
       api<{ people: Person[] }>("/api/salespeople")
         .then((r) => setSalespeople(r.people))
@@ -288,7 +296,7 @@ export function InvoiceModal({
     setEditBusy(true);
     setErr(null);
     try {
-      const { salespersonId, number: numberText, saleDate, ...rest } = edit;
+      const { salespersonId, number: numberText, saleDate, storeId: editStoreId, ...rest } = edit;
       const payload: Record<string, unknown> = salespersonId ? { ...rest, salespersonId } : rest;
       const newNumber = parseInt(numberText.trim(), 10);
       if (isAdmin && Number.isInteger(newNumber) && newNumber > 0 && newNumber !== sale?.number) {
@@ -296,6 +304,9 @@ export function InvoiceModal({
       }
       if (isAdmin && saleDate && sale && saleDate !== invoiceDateInput(sale.createdAt)) {
         payload.saleDate = saleDate;
+      }
+      if (isAdmin && editStoreId && editStoreId !== (sale?.storeId ?? "")) {
+        payload.storeId = editStoreId;
       }
       if (itemsTouched) {
         payload.items = editItems.map((l) => ({
@@ -711,6 +722,21 @@ export function InvoiceModal({
                       value={edit.saleDate}
                       onChange={(e) => setEdit({ ...edit, saleDate: e.target.value })}
                     />
+                  )}
+                  {isAdmin && stores.length > 0 && (
+                    <select
+                      className="input h-8 sm:col-span-2"
+                      title="Store (admin only) — stock for tracked items moves with the invoice"
+                      value={edit.storeId}
+                      onChange={(e) => setEdit({ ...edit, storeId: e.target.value })}
+                    >
+                      {!edit.storeId && <option value="">No store</option>}
+                      {stores.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
                   )}
                   <input
                     className="input h-8"
