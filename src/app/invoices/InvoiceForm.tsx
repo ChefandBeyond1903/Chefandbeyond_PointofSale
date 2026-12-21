@@ -860,6 +860,46 @@ export function InvoiceForm({
     router.push("/invoices");
   }
 
+  // Save what's on the form as a quote instead of an invoice — nothing is
+  // charged, no stock moves, and it can be converted to an invoice later.
+  async function handleSaveAsQuote() {
+    setError(null);
+    if (validLines.length === 0) {
+      setError("Add at least one item before saving a quote.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const b = buildPayload(true);
+      const cust = customerPayload() as {
+        customerId?: string;
+        customerLocationId?: string;
+        customer?: Record<string, string>;
+      };
+      await api<{ quote: { id: string; number: number } }>("/api/quotes", {
+        method: "POST",
+        body: JSON.stringify({
+          items: b.items,
+          shippingCents,
+          ...(paymentNote.trim() ? { note: paymentNote.trim() } : {}),
+          ...(isAdmin && storeId ? { storeId } : {}),
+          ...(cust.customerId ? { customerId: cust.customerId } : {}),
+          ...(cust.customerLocationId ? { customerLocationId: cust.customerLocationId } : {}),
+          ...(cust.customer ? { customer: cust.customer } : {}),
+        }),
+      });
+      try {
+        localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        /* ignore */
+      }
+      router.push("/quotes");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not save the quote");
+    } finally {
+      setSaving(false);
+    }
+  }
   async function handleSaveAndClose() {
     const s = await doSave();
     if (s) router.push("/invoices");
@@ -1499,6 +1539,14 @@ export function InvoiceForm({
               </button>
               <button onClick={handlePrint} disabled={saving || storeMissing} className="btn-secondary">
                 Print or download
+              </button>
+              <button
+                onClick={handleSaveAsQuote}
+                disabled={saving || storeMissing}
+                className="btn-secondary"
+                title="Save this as a quote instead of an invoice — nothing is charged"
+              >
+                Save as quote
               </button>
               <button
                 onClick={handleSaveAndSend}
