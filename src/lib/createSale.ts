@@ -418,8 +418,10 @@ export async function createSale(user: SessionUser, raw: unknown) {
       // Website orders carry the website's own 100000+ numbers; the store
       // invoices are a separate series, so each continues from its own latest.
       const WEBSITE_BASE = 100000;
+      // Older imported invoices sit at 30000+; they are not the live series.
+      const STORE_SERIES_MAX = 30000;
       const last = await tx.sale.findFirst({
-        where: isWebsiteStore ? { number: { gte: WEBSITE_BASE } } : { number: { lt: WEBSITE_BASE } },
+        where: isWebsiteStore ? { number: { gte: WEBSITE_BASE } } : { number: { lt: STORE_SERIES_MAX } },
         orderBy: { number: "desc" },
         select: { number: true },
       });
