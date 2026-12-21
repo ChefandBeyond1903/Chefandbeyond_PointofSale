@@ -74,6 +74,7 @@ export function ReorderView({ userId }: { userId: string }) {
   const [freightByVendor, setFreightByVendor] = useState<Map<string, number>>(new Map());
   const [dialog, setDialog] = useState<{ vendor: string; rows: Row[]; pos: OpenPo[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     api<{ vendors: { name: string; freightMinimumCents: number }[] }>("/api/vendors")
@@ -132,6 +133,15 @@ export function ReorderView({ userId }: { userId: string }) {
       setRows(prev);
       setError(e instanceof ApiError ? e.message : "Could not save");
     }
+  }
+
+  function toggleCollapsed(v: string) {
+    setCollapsed((cur) => {
+      const n = new Set(cur);
+      if (n.has(v)) n.delete(v);
+      else n.add(v);
+      return n;
+    });
   }
 
   const effectiveQty = (r: Row) => qtyOverride[r.id] ?? suggestedQty(r);
@@ -294,6 +304,16 @@ export function ReorderView({ userId }: { userId: string }) {
           <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
           Low stock only
         </label>
+        {groups.length > 1 && (
+          <span className="flex gap-3 text-xs">
+            <button className="text-indigo-600 underline" onClick={() => setCollapsed(new Set(groups.map(([v]) => v)))}>
+              Collapse all
+            </button>
+            <button className="text-indigo-600 underline" onClick={() => setCollapsed(new Set())}>
+              Expand all
+            </button>
+          </span>
+        )}
         {!canEdit && <span className="text-xs text-zinc-400">Only managers and admins can change reorder points.</span>}
       </div>
 
@@ -320,7 +340,16 @@ export function ReorderView({ userId }: { userId: string }) {
         return (
           <section key={v} className="card mb-4 overflow-hidden">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-100 bg-zinc-50 px-4 py-2.5">
-              <h2 className="font-semibold">{v}</h2>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 text-left font-semibold"
+                onClick={() => toggleCollapsed(v)}
+                aria-expanded={!collapsed.has(v)}
+                title={collapsed.has(v) ? "Expand" : "Collapse"}
+              >
+                <span className="inline-block w-3 text-xs text-zinc-500">{collapsed.has(v) ? "▶" : "▼"}</span>
+                <h2>{v}</h2>
+              </button>
               <span className="text-xs text-zinc-500">
                 {list.length} product{list.length === 1 ? "" : "s"}
                 {lowN ? ` · ${lowN} low` : ""}
@@ -353,7 +382,7 @@ export function ReorderView({ userId }: { userId: string }) {
                 </button>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            <div className={`overflow-x-auto ${collapsed.has(v) ? "hidden" : ""}`}>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
                   <tr>
