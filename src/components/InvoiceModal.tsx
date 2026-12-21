@@ -568,7 +568,7 @@ export function InvoiceModal({
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
       <div
-        className="card max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6"
+        className="card max-h-[90vh] w-full max-w-2xl overflow-x-hidden overflow-y-auto p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         {!detail || !sale ? (
@@ -1422,29 +1422,32 @@ export function InvoiceModal({
               </div>
             )}
 
-            <div className="overflow-x-auto">
-            <table className="w-full min-w-[480px] text-sm">
+            <div>
+            <table className="w-full table-fixed text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-zinc-400">
                 <tr>
-                  <th className="py-1.5">Qty</th>
+                  <th className="w-8 py-1.5">Qty</th>
                   <th className="py-1.5">Item</th>
-                  <th className="py-1.5">Vendor</th>
-                  <th className="py-1.5 text-right">Unit</th>
-                  <th className="py-1.5 text-right">Line</th>
+                  <th className="hidden py-1.5 sm:table-cell sm:w-28">Vendor</th>
+                  <th className="w-20 py-1.5 text-right sm:w-24">Unit</th>
+                  <th className="w-20 py-1.5 text-right sm:w-24">Line</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
                 {sale.items.map((it) => (
                   <tr key={it.id}>
                     <td className="py-1.5">{it.quantity}</td>
-                    <td className="py-1.5">
+                    <td className="break-words py-1.5 pr-2">
                       {it.nameSnapshot}
                       <span className="block text-xs text-zinc-400">{it.skuSnapshot}</span>
+                      <span className="block text-xs text-zinc-400 sm:hidden">
+                        {it.vendorSnapshot || it.product?.vendor || ""}
+                      </span>
                       {it.serialNumber ? (
                         <span className="block text-xs text-zinc-500">S/N: {it.serialNumber}</span>
                       ) : null}
                     </td>
-                    <td className="py-1.5 text-zinc-500">
+                    <td className="hidden break-words py-1.5 text-zinc-500 sm:table-cell">
                       {it.vendorSnapshot || it.product?.vendor || "—"}
                     </td>
                     <td className="py-1.5 text-right">{formatMoney(it.unitPriceCents)}</td>
@@ -1454,35 +1457,40 @@ export function InvoiceModal({
               </tbody>
               <tfoot className="text-sm">
                 <tr>
-                  <td colSpan={4} className="py-1 text-right text-zinc-500">
+                  <td colSpan={3} className="py-1 text-right text-zinc-500">
                     Subtotal
                   </td>
+                  <td className="hidden sm:table-cell"></td>
                   <td className="py-1 text-right">{formatMoney(sale.subtotalCents)}</td>
                 </tr>
                 <tr>
-                  <td colSpan={4} className="py-1 text-right text-zinc-500">
+                  <td colSpan={3} className="py-1 text-right text-zinc-500">
                     Discount
                   </td>
+                  <td className="hidden sm:table-cell"></td>
                   <td className="py-1 text-right">− {formatMoney(sale.discountCents)}</td>
                 </tr>
                 <tr>
-                  <td colSpan={4} className="py-1 text-right text-zinc-500">
+                  <td colSpan={3} className="py-1 text-right text-zinc-500">
                     Tax{sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}
                   </td>
+                  <td className="hidden sm:table-cell"></td>
                   <td className="py-1 text-right">{formatMoney(sale.taxCents)}</td>
                 </tr>
                 {sale.shippingCents > 0 && (
                   <tr>
-                    <td colSpan={4} className="py-1 text-right text-zinc-500">
+                    <td colSpan={3} className="py-1 text-right text-zinc-500">
                       Shipping
                     </td>
+                  <td className="hidden sm:table-cell"></td>
                     <td className="py-1 text-right">{formatMoney(sale.shippingCents)}</td>
                   </tr>
                 )}
                 <tr className="font-bold">
-                  <td colSpan={4} className="py-1 text-right">
+                  <td colSpan={3} className="py-1 text-right">
                     Total
                   </td>
+                  <td className="hidden sm:table-cell"></td>
                   <td className="py-1 text-right">{formatMoney(sale.totalCents)}</td>
                 </tr>
               </tfoot>

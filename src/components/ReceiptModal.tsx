@@ -72,7 +72,7 @@ export function ReceiptModal({
       }}
     >
       <div
-        className={`receipt-modal-card card max-h-[92vh] w-full overflow-y-auto p-4 sm:p-6 ${
+        className={`receipt-modal-card card mx-auto max-h-[92vh] w-full overflow-x-hidden overflow-y-auto p-3 sm:p-6 ${
           paper === "full" ? "max-w-xl" : "max-w-sm"
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -85,7 +85,7 @@ export function ReceiptModal({
           ) : (
             <div
               id="receipt"
-              className={`rounded-md border border-zinc-200 p-4 font-mono text-xs receipt-${paper}`}
+              className={`mx-auto rounded-md border border-zinc-200 p-3 font-mono text-xs sm:p-4 receipt-${paper}`}
             >
               <ReceiptBody sale={sale} company={company} paper={paper} />
             </div>
@@ -105,6 +105,14 @@ export function ReceiptModal({
               >
                 Print
               </button>
+              <a
+                href={sale ? `/api/sales/${sale.id}/pdf` : undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`btn-secondary flex-1 text-center ${sale ? "" : "pointer-events-none opacity-50"}`}
+              >
+                PDF
+              </a>
               <button
                 onClick={() => setEmailOpen(true)}
                 disabled={!sale}
@@ -242,8 +250,8 @@ export function ReceiptBody({
       {(() => {
         const full = paper === "full";
         const cols = full
-          ? "grid-cols-[2.5rem_minmax(5rem,9rem)_1fr_6rem_7rem]"
-          : "grid-cols-[1.5rem_1fr_auto]";
+          ? "grid-cols-[1.75rem_minmax(0,4.5rem)_minmax(0,1fr)_4rem_4.75rem] sm:grid-cols-[2.5rem_minmax(5rem,9rem)_minmax(0,1fr)_6rem_7rem]"
+          : "grid-cols-[1.5rem_minmax(0,1fr)_auto]";
         const head = "text-[10px] font-semibold uppercase tracking-wide text-zinc-500";
         return (
           <div>
