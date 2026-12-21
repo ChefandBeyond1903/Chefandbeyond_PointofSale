@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     const [all, balanceAgg] = await Promise.all([
       prisma.customer.findMany({
         where: scoped ? { storeId: scoped } : {},
-        orderBy: { name: "asc" },
+        orderBy: { createdAt: "desc" },
         take: 1000,
         include: {
           _count: { select: { sales: true } },

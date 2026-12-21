@@ -369,7 +369,7 @@ export function CustomersView({
       case "balance":
         return c.openBalanceCents ?? 0;
     }
-  });
+  }, (a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 
   function openEdit(c: Customer) {
     setDraft({
