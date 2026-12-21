@@ -504,9 +504,18 @@ export function InvoiceForm({
   // Website store invoices are card payments taken on the website — default to Card.
   const paymentMethod = paymentPick ?? ((isAdmin ? selectedStore?.name : myStoreName) === "Chef and Beyond - Website" ? "CARD" : "CASH");
   const taxRateBps = isAdmin ? (selectedStore?.taxRateBps ?? null) : myStoreTaxRateBps;
-  const estTaxCents =
-    previewTotalCents !== null ? previewTotalCents - netBeforeTaxCents - ccFeeCentsPreview : null;
-  const displayTotalCents = previewTotalCents ?? netBeforeTaxCents;
+  // A manually-entered tax replaces the calculated tax, so total it right here
+  // as it's typed instead of waiting on the server preview.
+  const manualBaseCents = netBeforeTaxCents + manualTaxCents;
+  const manualCcFeeCents = Math.round((manualBaseCents * ccFeeBps) / 10_000);
+  const estTaxCents = manualTaxOpen
+    ? manualTaxCents
+    : previewTotalCents !== null
+      ? previewTotalCents - netBeforeTaxCents - ccFeeCentsPreview
+      : null;
+  const displayTotalCents = manualTaxOpen
+    ? manualBaseCents + manualCcFeeCents
+    : (previewTotalCents ?? netBeforeTaxCents);
   // Nothing typed in "Amount received" = nothing received yet (unpaid invoice).
   const noAmount = !leaveUnpaid && (amountReceived ?? 0) <= 0;
   const dueNowCents = leaveUnpaid ? 0 : Math.max(0, Math.min(amountReceived ?? 0, displayTotalCents));
