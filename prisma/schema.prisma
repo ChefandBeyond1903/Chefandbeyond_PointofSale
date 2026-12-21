@@ -302,6 +302,11 @@ model Product {
   excludeFromRebate Boolean @default(false)
   // Buying group it is purchased through: "STRATA", "USAFED", or "" (follow the vendor).
   buyingGroup       String  @default("")
+  // Reorder planning: flag the product when total on-hand (all stores) falls
+  // to reorderPoint or below (0 = not tracked); reorderQty is how many to
+  // order (0 = suggest enough to get back above the point).
+  reorderPoint Int @default(0)
+  reorderQty   Int @default(0)
 
   categoryId String?
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)

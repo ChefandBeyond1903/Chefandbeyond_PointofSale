@@ -46,6 +46,7 @@ const NAV: NavGroup[] = [
       { href: "/purchase-orders", label: "Purchase Orders", roles: ALL },
       { href: "/bills", label: "Bills", roles: STAFF_UP },
       { href: "/inventory", label: "Inventory", roles: ALL },
+      { href: "/reorder", label: "Reorder", roles: ALL },
     ],
   },
   {

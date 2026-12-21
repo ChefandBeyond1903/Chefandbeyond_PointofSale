@@ -56,6 +56,8 @@ export const productUpdateSchema = z.object({
   vendor: z.string().trim().max(120).optional(),
   excludeFromRebate: z.boolean().optional(),
   buyingGroup: z.enum(["", "STRATA", "USAFED"]).optional(),
+  reorderPoint: z.number().int().min(0).max(1_000_000).optional(),
+  reorderQty: z.number().int().min(0).max(1_000_000).optional(),
 });
 
 // Bulk operations on the Products page: act on a set of product ids at once.
