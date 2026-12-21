@@ -126,7 +126,7 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
       ) : (
         <>
           <p className="text-xs text-zinc-400">
-            Counted by invoice date (completed sales only). Jurisdiction is tagged on each sale at the register — Kentucky by default, Tennessee
+            Jurisdiction is tagged on each sale at the register — Kentucky by default, Tennessee
             when a seller delivery goes there, or whatever staff manually set. {rangeLabel}.
           </p>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
