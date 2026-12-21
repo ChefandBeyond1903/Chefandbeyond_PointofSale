@@ -323,7 +323,7 @@ export async function createSale(user: SessionUser, raw: unknown) {
         cardLast4: "",
       },
     ];
-  } else if (!isTermsInvoice) {
+  } else if (!isTermsInvoice && !(body.leaveUnpaid && (body.customerId || body.customer))) {
     if (!body.paymentMethod) throw new HttpError(400, "Choose a payment method.");
     paymentList = [
       {

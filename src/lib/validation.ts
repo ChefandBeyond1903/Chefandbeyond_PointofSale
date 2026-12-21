@@ -380,6 +380,8 @@ export const saleCreateSchema = z.object({
   // full total, in which case it settles the sale).
   depositCents: z.number().int().min(0).default(0),
   depositMethod: paymentMethodSchema.optional(),
+  // Invoice form: nothing received yet — save as an unpaid invoice (needs a customer).
+  leaveUnpaid: z.boolean().optional(),
   // Split tender — one or more payments taken at the register in a single
   // transaction (e.g. store credit + card for the rest). Overrides
   // paymentMethod / depositCents when present.

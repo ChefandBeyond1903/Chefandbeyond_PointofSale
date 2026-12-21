@@ -507,7 +507,9 @@ export function InvoiceForm({
   const estTaxCents =
     previewTotalCents !== null ? previewTotalCents - netBeforeTaxCents - ccFeeCentsPreview : null;
   const displayTotalCents = previewTotalCents ?? netBeforeTaxCents;
-  const dueNowCents = leaveUnpaid ? 0 : Math.max(0, Math.min(amountReceived ?? displayTotalCents, displayTotalCents));
+  // Nothing typed in "Amount received" = nothing received yet (unpaid invoice).
+  const noAmount = !leaveUnpaid && (amountReceived ?? 0) <= 0;
+  const dueNowCents = leaveUnpaid ? 0 : Math.max(0, Math.min(amountReceived ?? 0, displayTotalCents));
 
   // Save the draft on every change; drop it once there's nothing worth
   // keeping (a fresh/empty form).
@@ -642,8 +644,8 @@ export function InvoiceForm({
       // before ever looking at dryRun). Send whatever's currently picked so
       // totaling/previewing doesn't itself get rejected before the real save
       // (with the real amount/tender) replaces this.
-      ...(!leaveUnpaid ? { paymentMethod } : {}),
-      ...(!leaveUnpaid && paymentMethod === "CHECK" ? { checkNumber: checkNumber.trim() } : {}),
+      ...(!leaveUnpaid && !noAmount ? { paymentMethod } : {}),
+      ...(!leaveUnpaid && !noAmount && paymentMethod === "CHECK" ? { checkNumber: checkNumber.trim() } : {}),
       ...(manualTaxOpen && manualTaxState.trim().length === 2
         ? { manualTaxCents, taxState: manualTaxState.trim().toUpperCase() }
         : {}),
@@ -653,8 +655,8 @@ export function InvoiceForm({
 
   function paymentPayload(totalCents: number) {
     if (leaveUnpaid) return {};
-    const amt = Math.max(0, Math.min(amountReceived ?? totalCents, totalCents));
-    if (amt <= 0) return {};
+    const amt = Math.max(0, Math.min(amountReceived ?? 0, totalCents));
+    if (amt <= 0) return { leaveUnpaid: true };
     const tradeInField =
       paymentMethod === "TRADE" ? { tradeIn: { description: tradeInDescription.trim() } } : {};
     if (amt >= totalCents) {
@@ -766,7 +768,7 @@ export function InvoiceForm({
       !leaveUnpaid &&
       paymentMethod === "CHECK" &&
       !checkNumber.trim() &&
-      (amountReceived ?? 1) > 0
+      (amountReceived ?? 0) > 0
     ) {
       setError("Enter the check number.");
       return null;
@@ -775,7 +777,7 @@ export function InvoiceForm({
       !leaveUnpaid &&
       paymentMethod === "TRADE" &&
       !tradeInDescription.trim() &&
-      (amountReceived ?? 1) > 0
+      (amountReceived ?? 0) > 0
     ) {
       setError("Describe what's being traded in.");
       return null;
@@ -1408,13 +1410,13 @@ export function InvoiceForm({
                   {paymentMethod === "TRADE" ? "Trade-in value" : "Amount received"}
                 </label>
                 <MoneyInput
-                  cents={amountReceived ?? displayTotalCents}
+                  cents={amountReceived ?? 0}
                   onCentsChange={(c) => setAmountReceived(Math.max(0, c))}
                 />
                 <p className="mt-0.5 text-[11px] text-zinc-400">
                   {paymentMethod === "TRADE"
                     ? "What the traded item is worth — less than the total leaves a balance due."
-                    : "Less than the total leaves a balance due (a deposit)."}
+                    : "Leave blank if nothing was received (unpaid). Less than the total leaves a balance due."}
                 </p>
               </div>
               {paymentMethod === "CASH" && (
