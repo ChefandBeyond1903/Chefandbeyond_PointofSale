@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { formatBps, formatMoney } from "@/lib/money";
 import { formatDateOnly } from "@/lib/date";
 import { printThermalRoll } from "@/lib/printThermal";
+import { fetchInvoicePdfFile, isTouchDevice, sharePdfToPrint, useLockBodyScroll } from "@/lib/phonePrint";
 import { PrintPaperToggle, usePrintPaper } from "@/components/PrintPaperToggle";
 import type { Company, Sale } from "@/lib/types";
 
@@ -37,6 +38,22 @@ export function ReceiptModal({
   const [error, setError] = useState<string | null>(null);
   const [paper, setPaper] = usePrintPaper();
   const [emailOpen, setEmailOpen] = useState(false);
+  useLockBodyScroll();
+  // On a phone the PDF is fetched ahead of time so Print can open the share sheet
+  // straight from the tap (iOS only allows that inside the tap itself).
+  const [phonePdf, setPhonePdf] = useState<File | null>(null);
+  const saleKey = sale?.id;
+  const saleLabel = sale ? String(sale.websiteOrderNumber || sale.number) : "";
+  useEffect(() => {
+    if (!saleKey || !isTouchDevice()) return;
+    let alive = true;
+    fetchInvoicePdfFile(saleKey, `Invoice-${saleLabel.replace(/[^A-Za-z0-9-]/g, "")}.pdf`)
+      .then((f) => alive && setPhonePdf(f))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [saleKey, saleLabel]);
 
   useEffect(() => {
     if (saleProp || !saleId) return;
@@ -65,14 +82,14 @@ export function ReceiptModal({
   // client-side in response to a user action (never part of SSR output).
   return createPortal(
     <div
-      className="receipt-modal-overlay fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-black/40 p-4"
+      className="receipt-modal-overlay fixed inset-0 z-[60] grid place-items-center overflow-y-auto overscroll-contain bg-black/40 p-4"
       onClick={(e) => {
         e.stopPropagation();
         onClose();
       }}
     >
       <div
-        className={`receipt-modal-card card mx-auto max-h-[92vh] w-full overflow-x-hidden overflow-y-auto p-3 sm:p-6 ${
+        className={`receipt-modal-card card mx-auto max-h-[92dvh] w-full overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:p-6 ${
           paper === "full" ? "max-w-xl" : "max-w-sm"
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -95,11 +112,15 @@ export function ReceiptModal({
             <PrintPaperToggle value={paper} onChange={setPaper} />
             <div className="ml-auto flex flex-1 gap-2">
               <button
-                onClick={() =>
-                  paper === "thermal"
-                    ? printThermalRoll(document.getElementById("receipt"))
-                    : window.print()
-                }
+                onClick={() => {
+                  if (isTouchDevice() && sale) {
+                    void sharePdfToPrint(phonePdf, `/api/sales/${sale.id}/pdf`);
+                  } else if (paper === "thermal") {
+                    printThermalRoll(document.getElementById("receipt"));
+                  } else {
+                    window.print();
+                  }
+                }}
                 disabled={!sale}
                 className="btn-secondary flex-1"
               >

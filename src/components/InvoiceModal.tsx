@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/client";
+import { useLockBodyScroll } from "@/lib/phonePrint";
 import { formatMoney, formatBps } from "@/lib/money";
 import { formatCentral, formatDateOnly, todayInputValue } from "@/lib/date";
 import { splitSerials, joinSerials, tracksSerials } from "@/lib/serials";
@@ -111,6 +112,7 @@ export function InvoiceModal({
   const [payWebsiteRef, setPayWebsiteRef] = useState("");
 
   // Editing the invoice's note / bill-to details / salesperson / items (managers).
+  useLockBodyScroll();
   const [editOpen, setEditOpen] = useState(false);
   const [editBusy, setEditBusy] = useState(false);
   const [salespeople, setSalespeople] = useState<Person[]>([]);
@@ -566,9 +568,9 @@ export function InvoiceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center overscroll-contain bg-black/40 p-4" onClick={onClose}>
       <div
-        className="card max-h-[90vh] w-full max-w-2xl overflow-x-hidden overflow-y-auto p-4 sm:p-6"
+        className="card max-h-[90dvh] w-full max-w-2xl overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         {!detail || !sale ? (

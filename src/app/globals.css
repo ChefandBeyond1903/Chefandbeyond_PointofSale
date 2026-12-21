@@ -427,3 +427,12 @@ body {
     font-size: 5pt !important;
   }
 }
+
+@media print {
+  /* The scroll-lock on open modals must not clip what prints. */
+  html,
+  body {
+    overflow: visible !important;
+    height: auto !important;
+  }
+}
