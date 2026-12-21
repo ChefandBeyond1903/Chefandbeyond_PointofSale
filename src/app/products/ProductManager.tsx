@@ -1229,11 +1229,11 @@ export function ProductManager({
                       }
                     />
                     <p className="mt-0.5 text-[11px] text-zinc-400">
-                      Flag as low at or below this many (0 = when it runs out). Set a reorder quantity to turn it on.
+                      Reorder when stock is at or below this (0 = when it runs out). Fill in Keep in stock to turn it on.
                     </p>
                   </div>
                   <div>
-                    <label className="label">Reorder quantity</label>
+                    <label className="label">Keep in stock</label>
                     <input
                       className="input"
                       inputMode="numeric"
@@ -1244,7 +1244,7 @@ export function ProductManager({
                       }
                     />
                     <p className="mt-0.5 text-[11px] text-zinc-400">
-                      Orders enough to reach reorder point + this quantity.
+                      How many you want on hand — reorders enough to get back up to this.
                     </p>
                   </div>
                 </>

@@ -20,15 +20,16 @@ const PO_DRAFT_KEY = "cbpos.poDraft";
 const NO_VENDOR = "(No vendor)";
 
 /**
- * How many to order. With an order qty set, stock is brought up to
- * reorder point + order qty (point 1, qty 2 → target 3; at -3 order 6).
- * Without one, just enough to get back above the point.
+ * How many to order: enough to bring stock up to "keep in stock"
+ * (keep 3, on hand -1 → order 4; at 0 → order 3). Without a keep-in-stock
+ * number, just enough to get back above the reorder point.
+ * (reorderQty holds the keep-in-stock number.)
  */
 function suggestedQty(r: Row): number {
-  if (r.reorderQty > 0) return Math.max(1, r.reorderPoint + r.reorderQty - r.onHand);
+  if (r.reorderQty > 0) return Math.max(1, r.reorderQty - r.onHand);
   return Math.max(1, r.reorderPoint - r.onHand + 1);
 }
-/** Tracked once a point or an order qty is set; low when on-hand is at or below the point (0 counts). */
+/** Tracked once a keep-in-stock number (or a reorder point) is set; low when on-hand is at or below the point (0 = when it runs out). */
 const isTracked = (r: Row) => r.reorderPoint > 0 || r.reorderQty > 0;
 const isLow = (r: Row) => isTracked(r) && r.onHand <= r.reorderPoint;
 
@@ -130,9 +131,10 @@ export function ReorderView({ userId }: { userId: string }) {
       <div className="mb-3">
         <h1 className="text-xl font-semibold">Reorder</h1>
         <p className="text-sm text-zinc-500">
-          Set a reorder point and order qty per product, grouped by vendor. When total stock (all stores)
-          falls to the reorder point or below (0 counts), it shows up here as low. The order brings stock up
-          to reorder point + order qty — then start a purchase order for the vendor in one click.
+          Enter how many you want to keep in stock per product, grouped by vendor. When total stock (all
+          stores) falls to the reorder point or below (0 = when it runs out), it shows up here, and the
+          order is enough to bring stock back up to what you keep — then start a purchase order for the
+          vendor in one click.
         </p>
       </div>
 
@@ -206,7 +208,7 @@ export function ReorderView({ userId }: { userId: string }) {
                     <th className="px-4 py-2">Product</th>
                     <th className="px-2 py-2 text-right">On hand</th>
                     <th className="px-2 py-2 text-right">Reorder point</th>
-                    <th className="px-2 py-2 text-right">Order qty</th>
+                    <th className="px-2 py-2 text-right">Keep in stock</th>
                     <th className="px-2 py-2 text-right">Cost</th>
                     <th className="px-4 py-2" />
                   </tr>
