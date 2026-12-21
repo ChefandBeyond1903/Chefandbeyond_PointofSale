@@ -556,6 +556,20 @@ export interface TaxByStateReport {
   otherStates: (TaxByStateJurisdiction & { state: string })[];
   // KY + TN + every other state + unassigned, combined.
   total: TaxByStateJurisdiction;
+  // Every counted sale, by invoice number.
+  sales: {
+    id: string;
+    number: number;
+    websiteOrderNumber: string;
+    invoiceDate: string;
+    paidAt: string | null;
+    customer: string;
+    store: string;
+    jurisdiction: string;
+    grossCents: number;
+    taxCents: number;
+    totalCents: number;
+  }[];
   overrides: TaxOverrideLog[];
 }
 

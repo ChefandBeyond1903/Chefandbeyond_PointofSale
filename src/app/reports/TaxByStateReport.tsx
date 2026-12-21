@@ -5,7 +5,10 @@ import { api, ApiError } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { resolvePreset, type DateRange } from "@/lib/dateRange";
-import type { TaxByStateReport as TaxByStateReportData } from "@/lib/types";
+import { BulkReceiptModal } from "@/components/BulkReceiptModal";
+const fmtCentralDay = (s: string | null) =>
+  s ? new Date(s).toLocaleDateString("en-US", { timeZone: "America/Chicago" }) : "—";
+import type { Sale, TaxByStateReport as TaxByStateReportData } from "@/lib/types";
 
 function downloadCsv(filename: string, rows: (string | number)[][]) {
   const csv = rows
@@ -32,8 +35,11 @@ function money(cents: number) {
 }
 
 export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
-  const [range, setRange] = useState<DateRange>(() => resolvePreset("this_month"));
-  const [rangeLabel, setRangeLabel] = useState("This month");
+  const [range, setRange] = useState<DateRange>(() => resolvePreset("last_month"));
+  const [rangeLabel, setRangeLabel] = useState("Last month");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [printSales, setPrintSales] = useState<Sale[] | null>(null);
+  const [printBusy, setPrintBusy] = useState(false);
   const [storeId, setStoreId] = useState("");
   const [data, setData] = useState<TaxByStateReportData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,6 +63,20 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
   useEffect(() => {
     load(range.from, range.to, storeId);
   }, [load, range, storeId]);
+
+  async function printPicked() {
+    if (!data || picked.size === 0) return;
+    setPrintBusy(true);
+    try {
+      const ids = data.sales.filter((s) => picked.has(s.id)).map((s) => s.id);
+      const full = await Promise.all(ids.map((id) => api<{ sale: Sale }>(`/api/sales/${id}`).then((r) => r.sale)));
+      setPrintSales(full);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't load those invoices");
+    } finally {
+      setPrintBusy(false);
+    }
+  }
 
   function exportKy() {
     if (!data) return;
@@ -106,7 +126,7 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
           </select>
         )}
         <DateRangePicker
-          defaultPreset="this_month"
+          defaultPreset="last_month"
           onChange={(r, l) => {
             setRange(r);
             setRangeLabel(l);
@@ -231,6 +251,83 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
           </div>
 
           <div className="card overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 px-4 py-3">
+              <h2 className="font-semibold">Sales in this period ({data.sales.length})</h2>
+              <span className="text-xs text-zinc-400">By invoice #. Counted in the month they were paid.</span>
+              <div className="ml-auto flex gap-2">
+                <button
+                  className="btn-secondary h-7 px-2 text-xs"
+                  onClick={() =>
+                    setPicked(picked.size === data.sales.length ? new Set() : new Set(data.sales.map((s) => s.id)))
+                  }
+                >
+                  {picked.size === data.sales.length && data.sales.length > 0 ? "Clear" : "Select all"}
+                </button>
+                <button
+                  className="btn-primary h-7 px-2 text-xs"
+                  disabled={picked.size === 0 || printBusy}
+                  onClick={printPicked}
+                >
+                  {printBusy ? "Loading…" : `Print selected (${picked.size})`}
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+                  <tr>
+                    <th className="w-8 px-4 py-2"></th>
+                    <th className="px-4 py-2">Invoice #</th>
+                    <th className="px-4 py-2">Invoice date</th>
+                    <th className="px-4 py-2">Paid</th>
+                    <th className="px-4 py-2">Customer</th>
+                    <th className="px-4 py-2">State</th>
+                    <th className="px-4 py-2 text-right">Gross</th>
+                    <th className="px-4 py-2 text-right">Tax</th>
+                    <th className="px-4 py-2 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {data.sales.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="px-4 py-6 text-center text-zinc-400">
+                        No sales in this period.
+                      </td>
+                    </tr>
+                  ) : (
+                    data.sales.map((s) => (
+                      <tr key={s.id}>
+                        <td className="px-4 py-2">
+                          <input
+                            type="checkbox"
+                            checked={picked.has(s.id)}
+                            onChange={() =>
+                              setPicked((cur) => {
+                                const next = new Set(cur);
+                                if (next.has(s.id)) next.delete(s.id);
+                                else next.add(s.id);
+                                return next;
+                              })
+                            }
+                          />
+                        </td>
+                        <td className="px-4 py-2 font-medium">{s.websiteOrderNumber || `#${s.number}`}</td>
+                        <td className="px-4 py-2 text-zinc-500">{fmtCentralDay(s.invoiceDate)}</td>
+                        <td className="px-4 py-2 text-zinc-500">{fmtCentralDay(s.paidAt)}</td>
+                        <td className="px-4 py-2">{s.customer || "—"}</td>
+                        <td className="px-4 py-2">{s.jurisdiction || "—"}</td>
+                        <td className="px-4 py-2 text-right">{formatMoney(s.grossCents)}</td>
+                        <td className="px-4 py-2 text-right">{formatMoney(s.taxCents)}</td>
+                        <td className="px-4 py-2 text-right">{formatMoney(s.totalCents)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="card overflow-hidden">
             <h2 className="border-b border-zinc-100 px-4 py-3 font-semibold">
               Manual tax jurisdiction overrides
             </h2>
@@ -275,6 +372,7 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
           </div>
         </>
       )}
+      {printSales && <BulkReceiptModal sales={printSales} onClose={() => setPrintSales(null)} />}
     </div>
   );
 }

@@ -36,6 +36,15 @@ export async function GET(req: NextRequest) {
         : prisma.sale.findMany({
             where,
             select: {
+              id: true,
+              number: true,
+              websiteOrderNumber: true,
+              createdAt: true,
+              paidAt: true,
+              totalCents: true,
+              storeNameSnapshot: true,
+              customerNameSnapshot: true,
+              customerCompanySnapshot: true,
               subtotalCents: true,
               discountCents: true,
               shippingCents: true,
@@ -111,6 +120,22 @@ export async function GET(req: NextRequest) {
       unassigned,
       otherStates,
       total,
+      // Every sale counted above, by invoice #, so each can be reviewed/printed.
+      sales: [...sales]
+        .sort((a, b) => a.number - b.number)
+        .map((s) => ({
+          id: s.id,
+          number: s.number,
+          websiteOrderNumber: s.websiteOrderNumber ?? "",
+          invoiceDate: s.createdAt.toISOString(),
+          paidAt: s.paidAt ? s.paidAt.toISOString() : null,
+          customer: s.customerCompanySnapshot || s.customerNameSnapshot || "",
+          store: s.storeNameSnapshot,
+          jurisdiction: s.taxJurisdiction || "",
+          grossCents: s.subtotalCents - s.discountCents + s.shippingCents,
+          taxCents: s.taxCents,
+          totalCents: s.totalCents,
+        })),
       overrides: overrideLogs.map((l) => ({
         id: l.id,
         saleId: l.saleId,
