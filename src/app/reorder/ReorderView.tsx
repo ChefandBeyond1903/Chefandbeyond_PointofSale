@@ -19,12 +19,18 @@ type Row = {
 const PO_DRAFT_KEY = "cbpos.poDraft";
 const NO_VENDOR = "(No vendor)";
 
-/** How many to order: the set quantity, else enough to get back above the point. */
+/**
+ * How many to order. With an order qty set, stock is brought up to
+ * reorder point + order qty (point 1, qty 2 → target 3; at -3 order 6).
+ * Without one, just enough to get back above the point.
+ */
 function suggestedQty(r: Row): number {
-  if (r.reorderQty > 0) return r.reorderQty;
+  if (r.reorderQty > 0) return Math.max(1, r.reorderPoint + r.reorderQty - r.onHand);
   return Math.max(1, r.reorderPoint - r.onHand + 1);
 }
-const isLow = (r: Row) => r.reorderPoint > 0 && r.onHand <= r.reorderPoint;
+/** Tracked once a point or an order qty is set; low when on-hand is at or below the point (0 counts). */
+const isTracked = (r: Row) => r.reorderPoint > 0 || r.reorderQty > 0;
+const isLow = (r: Row) => isTracked(r) && r.onHand <= r.reorderPoint;
 
 export function ReorderView({ userId }: { userId: string }) {
   const router = useRouter();
@@ -124,8 +130,9 @@ export function ReorderView({ userId }: { userId: string }) {
       <div className="mb-3">
         <h1 className="text-xl font-semibold">Reorder</h1>
         <p className="text-sm text-zinc-500">
-          Set a reorder point per product, grouped by vendor. When total stock (all stores) falls to that
-          number or below, it shows up here as low — then start a purchase order for the vendor in one click.
+          Set a reorder point and order qty per product, grouped by vendor. When total stock (all stores)
+          falls to the reorder point or below (0 counts), it shows up here as low. The order brings stock up
+          to reorder point + order qty — then start a purchase order for the vendor in one click.
         </p>
       </div>
 
@@ -166,7 +173,7 @@ export function ReorderView({ userId }: { userId: string }) {
       {!loading && groups.length === 0 && (
         <div className="card p-6 text-center text-sm text-zinc-500">
           {lowOnly
-            ? totalLow === 0 && rows.every((r) => r.reorderPoint === 0)
+            ? totalLow === 0 && rows.every((r) => !isTracked(r))
               ? "No reorder points set yet. Pick a vendor above, then enter a reorder point for each product."
               : "Nothing is low on stock."
             : "No products match."}
@@ -227,7 +234,7 @@ export function ReorderView({ userId }: { userId: string }) {
                           key={`q-${r.id}-${r.reorderQty}`}
                           value={r.reorderQty}
                           disabled={!canEdit}
-                          placeholder={r.reorderPoint > 0 ? String(suggestedQty(r)) : "—"}
+                          placeholder={isTracked(r) ? String(suggestedQty(r)) : "—"}
                           onCommit={(n) => n !== r.reorderQty && save(r.id, { reorderQty: n })}
                         />
                       </td>

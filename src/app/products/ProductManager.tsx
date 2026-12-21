@@ -1228,7 +1228,9 @@ export function ProductManager({
                         setDraft({ ...draft, reorderPoint: parseInt(e.target.value.replace(/[^0-9]/g, ""), 10) || 0 })
                       }
                     />
-                    <p className="mt-0.5 text-[11px] text-zinc-400">Flag as low at or below this many.</p>
+                    <p className="mt-0.5 text-[11px] text-zinc-400">
+                      Flag as low at or below this many (0 = when it runs out). Set a reorder quantity to turn it on.
+                    </p>
                   </div>
                   <div>
                     <label className="label">Reorder quantity</label>
@@ -1241,7 +1243,9 @@ export function ProductManager({
                         setDraft({ ...draft, reorderQty: parseInt(e.target.value.replace(/[^0-9]/g, ""), 10) || 0 })
                       }
                     />
-                    <p className="mt-0.5 text-[11px] text-zinc-400">How many to order when low.</p>
+                    <p className="mt-0.5 text-[11px] text-zinc-400">
+                      Orders enough to reach reorder point + this quantity.
+                    </p>
                   </div>
                 </>
               )}
