@@ -26,6 +26,7 @@ const NO_SERIAL_CATEGORIES = [
   "work tables & sinks",
   "parts & accessories",
   "shelving",
+  "apparel",
 ];
 
 export function tracksSerials(categoryName: string | null | undefined): boolean {
