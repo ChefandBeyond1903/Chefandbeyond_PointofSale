@@ -164,6 +164,10 @@ export interface Product {
   excludeFromRebate: boolean;
   /** Buying group this product is bought through: "STRATA", "USAFED", or "" to follow its vendor. */
   buyingGroup: "" | "STRATA" | "USAFED";
+  /** Flag as low when total on-hand is at or below this (0 = off). */
+  reorderPoint?: number;
+  /** How many to order when low (0 = suggest enough to get back above the point). */
+  reorderQty?: number;
   categoryId: string | null;
   category: { id: string; name: string } | null;
   createdAt?: string;

@@ -66,6 +66,8 @@ export async function GET(req: NextRequest) {
         vendor: true,
         excludeFromRebate: true,
         buyingGroup: true,
+        reorderPoint: true,
+        reorderQty: true,
         categoryId: true,
         category: { select: { id: true, name: true } },
         description: withDetail,
@@ -156,6 +158,8 @@ export async function POST(req: NextRequest) {
         categoryId: data.categoryId,
         excludeFromRebate: data.excludeFromRebate,
         buyingGroup: data.buyingGroup,
+        reorderPoint: data.reorderPoint,
+        reorderQty: data.reorderQty,
       },
       include: { category: { select: { id: true, name: true } } },
     });

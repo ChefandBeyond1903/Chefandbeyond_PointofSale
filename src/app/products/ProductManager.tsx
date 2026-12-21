@@ -56,6 +56,8 @@ type Draft = {
   vendor: string;
   excludeFromRebate: boolean;
   buyingGroup: "" | "STRATA" | "USAFED";
+  reorderPoint: number;
+  reorderQty: number;
 };
 
 const emptyDraft: Draft = {
@@ -73,6 +75,8 @@ const emptyDraft: Draft = {
   vendor: "",
   excludeFromRebate: false,
   buyingGroup: "",
+  reorderPoint: 0,
+  reorderQty: 0,
 };
 
 export function ProductManager({
@@ -432,6 +436,8 @@ export function ProductManager({
       vendor: p.vendor ?? "",
       excludeFromRebate: p.excludeFromRebate ?? false,
       buyingGroup: p.buyingGroup ?? "",
+      reorderPoint: p.reorderPoint ?? 0,
+      reorderQty: p.reorderQty ?? 0,
     });
     // Pull the per-store on-hand for this product in the background.
     setEditStock(null);
@@ -492,6 +498,8 @@ export function ProductManager({
       vendor: p.vendor ?? "",
       excludeFromRebate: p.excludeFromRebate ?? false,
       buyingGroup: p.buyingGroup ?? "",
+      reorderPoint: p.reorderPoint ?? 0,
+      reorderQty: p.reorderQty ?? 0,
     });
     // The list omits description to stay small — fetch the full one.
     api<{ product: { description: string | null } }>(`/api/products/${p.id}`)
@@ -561,6 +569,8 @@ export function ProductManager({
       vendor: draft.vendor.trim(),
       excludeFromRebate: draft.excludeFromRebate,
       buyingGroup: draft.buyingGroup,
+      reorderPoint: draft.reorderPoint,
+      reorderQty: draft.reorderQty,
     };
     try {
       if (draft.id) {
@@ -1205,6 +1215,36 @@ export function ProductManager({
                   Active
                 </label>
               </div>
+              {draft.trackStock && (
+                <>
+                  <div>
+                    <label className="label">Reorder point</label>
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={draft.reorderPoint ? String(draft.reorderPoint) : ""}
+                      onChange={(e) =>
+                        setDraft({ ...draft, reorderPoint: parseInt(e.target.value.replace(/[^0-9]/g, ""), 10) || 0 })
+                      }
+                    />
+                    <p className="mt-0.5 text-[11px] text-zinc-400">Flag as low at or below this many.</p>
+                  </div>
+                  <div>
+                    <label className="label">Reorder quantity</label>
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={draft.reorderQty ? String(draft.reorderQty) : ""}
+                      onChange={(e) =>
+                        setDraft({ ...draft, reorderQty: parseInt(e.target.value.replace(/[^0-9]/g, ""), 10) || 0 })
+                      }
+                    />
+                    <p className="mt-0.5 text-[11px] text-zinc-400">How many to order when low.</p>
+                  </div>
+                </>
+              )}
               <label className="col-span-2 flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"

@@ -36,6 +36,8 @@ export const productCreateSchema = z.object({
   // Which buying group this product is bought through: "STRATA", "USAFED", or
   // "" to follow its vendor.
   buyingGroup: z.enum(["", "STRATA", "USAFED"]).default(""),
+  reorderPoint: z.number().int().min(0).max(1_000_000).default(0),
+  reorderQty: z.number().int().min(0).max(1_000_000).default(0),
 });
 
 // Every field optional and — crucially — NO defaults, so a partial update
