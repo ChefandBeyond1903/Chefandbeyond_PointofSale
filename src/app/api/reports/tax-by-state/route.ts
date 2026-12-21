@@ -51,6 +51,8 @@ export async function GET(req: NextRequest) {
               taxCents: true,
               taxJurisdiction: true,
               customerTaxExemptSnapshot: true,
+              customerTaxExemptReasonSnapshot: true,
+              customer: { select: { taxExemptReason: true } },
             },
           }),
       prisma.store.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -83,6 +85,18 @@ export async function GET(req: NextRequest) {
       if (!s.customerTaxExemptSnapshot) bucket.taxableSalesCents += grossCents;
       buckets.set(key, bucket);
     }
+
+    // Exempt sales by reason (the snapshot at sale time, else the customer's current reason).
+    const exemptMap = new Map<string, { reason: string; saleCount: number; grossSalesCents: number }>();
+    for (const s of sales) {
+      if (!s.customerTaxExemptSnapshot) continue;
+      const reason = s.customerTaxExemptReasonSnapshot || s.customer?.taxExemptReason || "Not specified";
+      const row = exemptMap.get(reason) ?? { reason, saleCount: 0, grossSalesCents: 0 };
+      row.saleCount += 1;
+      row.grossSalesCents += s.subtotalCents - s.discountCents + s.shippingCents;
+      exemptMap.set(reason, row);
+    }
+    const exemptByReason = [...exemptMap.values()].sort((a, b) => b.grossSalesCents - a.grossSalesCents);
 
     const ky = buckets.get("KY") ?? blank();
     const tn = buckets.get("TN") ?? blank();
@@ -120,6 +134,7 @@ export async function GET(req: NextRequest) {
       unassigned,
       otherStates,
       total,
+      exemptByReason,
       // Every sale counted above, by invoice #, so each can be reviewed/printed.
       sales: [...sales]
         .sort((a, b) => a.number - b.number)
@@ -132,6 +147,9 @@ export async function GET(req: NextRequest) {
           customer: s.customerCompanySnapshot || s.customerNameSnapshot || "",
           store: s.storeNameSnapshot,
           jurisdiction: s.taxJurisdiction || "",
+          exemptReason: s.customerTaxExemptSnapshot
+            ? s.customerTaxExemptReasonSnapshot || s.customer?.taxExemptReason || "Not specified"
+            : "",
           grossCents: s.subtotalCents - s.discountCents + s.shippingCents,
           taxCents: s.taxCents,
           totalCents: s.totalCents,

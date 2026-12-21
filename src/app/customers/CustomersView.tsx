@@ -9,6 +9,7 @@ import { formatDateOnly } from "@/lib/date";
 import { MoneyInput } from "@/components/MoneyInput";
 import { PhoneInput } from "@/components/PhoneInput";
 import { InvoiceModal } from "@/components/InvoiceModal";
+import { CUSTOMER_TYPES, TAX_EXEMPT_REASONS } from "@/lib/customerLists";
 import { SaleStatusPill } from "@/components/SaleStatusPill";
 import { ListHeader, SearchBox, FilterToggle } from "@/components/ListToolbar";
 import { LoadingRow, EmptyRow } from "@/components/TableState";
@@ -39,6 +40,8 @@ type Draft = {
   taxExempt: boolean;
   taxExemptCertNumber: string;
   taxExemptState: string;
+  taxExemptReason: string;
+  customerType: string;
   taxExemptExpiresAt: string; // yyyy-mm-dd or ""
   paymentTerms: string; // "" = due on receipt
   taxExemptDocName: string; // display only; managed by the upload endpoint
@@ -58,6 +61,8 @@ const emptyDraft: Draft = {
   taxExempt: false,
   taxExemptCertNumber: "",
   taxExemptState: "",
+  taxExemptReason: "",
+  customerType: "",
   taxExemptExpiresAt: "",
   paymentTerms: "",
   taxExemptDocName: "",
@@ -271,6 +276,8 @@ export function CustomersView({
       taxExempt: draft.taxExempt,
       taxExemptCertNumber: draft.taxExemptCertNumber,
       taxExemptState: draft.taxExemptState,
+      taxExemptReason: draft.taxExempt ? draft.taxExemptReason : "",
+      customerType: draft.customerType,
       taxExemptExpiresAt: draft.taxExemptExpiresAt || null,
       paymentTerms: draft.paymentTerms,
     };
@@ -379,6 +386,8 @@ export function CustomersView({
       taxExempt: c.taxExempt,
       taxExemptCertNumber: c.taxExemptCertNumber ?? "",
       taxExemptState: c.taxExemptState ?? "",
+      taxExemptReason: c.taxExemptReason ?? "",
+      customerType: c.customerType ?? "",
       taxExemptExpiresAt: c.taxExemptExpiresAt ? c.taxExemptExpiresAt.slice(0, 10) : "",
       paymentTerms: c.paymentTerms ?? "",
       taxExemptDocName: c.taxExemptDocName ?? "",
@@ -503,8 +512,11 @@ export function CustomersView({
                             : "Tax-exempt"
                         }
                       >
-                        Tax-exempt{certExpired(c.taxExemptExpiresAt) ? " (expired)" : ""}
+                        Tax-exempt{c.taxExemptReason ? ` — ${c.taxExemptReason}` : ""}{certExpired(c.taxExemptExpiresAt) ? " (expired)" : ""}
                       </span>
+                    )}
+                    {c.customerType && (
+                      <span className="ml-2 text-[11px] font-normal text-zinc-500">{c.customerType}</span>
                     )}
                     {c.paymentTerms && (
                       <span className="ml-2 text-[11px] font-normal text-zinc-400">
@@ -622,6 +634,21 @@ export function CustomersView({
                 />
               </div>
               <div>
+                <label className="label">Customer type</label>
+                <select
+                  className="input"
+                  value={draft.customerType}
+                  onChange={(e) => setDraft({ ...draft, customerType: e.target.value })}
+                >
+                  <option value="">— Not set —</option>
+                  {CUSTOMER_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
                 <label className="label">Notes</label>
                 <textarea
                   className="input"
@@ -661,6 +688,22 @@ export function CustomersView({
                 </label>
                 {draft.taxExempt && (
                   <div className="mt-3 space-y-3">
+                    <div>
+                      <label className="label">Reason for exemption</label>
+                      <select
+                        className="input"
+                        value={draft.taxExemptReason}
+                        onChange={(e) => setDraft({ ...draft, taxExemptReason: e.target.value })}
+                      >
+                        <option value="">— Select a reason —</option>
+                        {TAX_EXEMPT_REASONS.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">Used to total exempt sales by reason on the Sales Tax report.</p>
+                    </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="label">Certificate no.</label>

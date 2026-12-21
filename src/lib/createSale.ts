@@ -104,6 +104,7 @@ export async function createSale(user: SessionUser, raw: unknown) {
   // A tax-exempt customer (with an unexpired certificate) rings at 0% tax.
   // Their payment terms set the invoice due date.
   let customerTaxExempt = false;
+  let customerTaxExemptReason = "";
   let customerTerms = "";
   let customerStoreCreditCents = 0;
   if (body.customerId) {
@@ -113,6 +114,7 @@ export async function createSale(user: SessionUser, raw: unknown) {
         storeId: true,
         taxExempt: true,
         taxExemptExpiresAt: true,
+        taxExemptReason: true,
         paymentTerms: true,
         storeCreditCents: true,
       },
@@ -129,6 +131,7 @@ export async function createSale(user: SessionUser, raw: unknown) {
       const notExpired = !c.taxExemptExpiresAt || c.taxExemptExpiresAt >= new Date();
       if (c.taxExempt && notExpired) {
         customerTaxExempt = true;
+        customerTaxExemptReason = c.taxExemptReason ?? "";
         taxRateBps = 0;
       }
     }
@@ -571,6 +574,7 @@ export async function createSale(user: SessionUser, raw: unknown) {
         termsSnapshot: customerTerms,
         dueDate: invoiceDueDate,
         customerTaxExemptSnapshot: customerTaxExempt,
+        customerTaxExemptReasonSnapshot: customerTaxExemptReason,
         cashierId: user.id,
         salespersonId,
         storeId,

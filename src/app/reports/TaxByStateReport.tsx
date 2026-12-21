@@ -252,6 +252,53 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
           </div>
 
           <div className="card overflow-hidden">
+            <h2 className="border-b border-zinc-100 px-4 py-3 font-semibold">
+              Tax-exempt sales by reason
+            </h2>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-sm">
+                <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+                  <tr>
+                    <th className="px-4 py-2">Reason</th>
+                    <th className="px-4 py-2 text-right">Sales</th>
+                    <th className="px-4 py-2 text-right">Exempt sales</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {data.exemptByReason.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-6 text-center text-zinc-400">
+                        No tax-exempt sales in this period.
+                      </td>
+                    </tr>
+                  ) : (
+                    data.exemptByReason.map((r) => (
+                      <tr key={r.reason}>
+                        <td className="px-4 py-2 font-medium">{r.reason}</td>
+                        <td className="px-4 py-2 text-right">{r.saleCount}</td>
+                        <td className="px-4 py-2 text-right">{formatMoney(r.grossSalesCents)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                {data.exemptByReason.length > 0 && (
+                  <tfoot className="border-t-2 border-zinc-900 font-bold">
+                    <tr>
+                      <td className="px-4 py-2">Total exempt</td>
+                      <td className="px-4 py-2 text-right">
+                        {data.exemptByReason.reduce((t, r) => t + r.saleCount, 0)}
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        {formatMoney(data.exemptByReason.reduce((t, r) => t + r.grossSalesCents, 0))}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          </div>
+
+          <div className="card overflow-hidden">
             <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 px-4 py-3">
               <h2 className="font-semibold">Sales in this period ({data.sales.length})</h2>
               <span className="text-xs text-zinc-400">By invoice #. Counted in the month they were paid.</span>
@@ -274,7 +321,7 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
+              <table className="w-full min-w-[860px] text-sm">
                 <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
                   <tr>
                     <th className="w-8 px-4 py-2"></th>
@@ -283,6 +330,7 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
                     <th className="px-4 py-2">Paid</th>
                     <th className="px-4 py-2">Customer</th>
                     <th className="px-4 py-2">State</th>
+                    <th className="px-4 py-2">Exempt reason</th>
                     <th className="px-4 py-2 text-right">Gross</th>
                     <th className="px-4 py-2 text-right">Tax</th>
                     <th className="px-4 py-2 text-right">Total</th>
@@ -291,7 +339,7 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
                 <tbody className="divide-y divide-zinc-100">
                   {data.sales.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="px-4 py-6 text-center text-zinc-400">
+                      <td colSpan={10} className="px-4 py-6 text-center text-zinc-400">
                         No sales in this period.
                       </td>
                     </tr>
@@ -317,6 +365,7 @@ export function TaxByStateReport({ isAdmin }: { isAdmin: boolean }) {
                         <td className="px-4 py-2 text-zinc-500">{fmtCentralDay(s.paidAt)}</td>
                         <td className="px-4 py-2">{s.customer || "—"}</td>
                         <td className="px-4 py-2">{s.jurisdiction || "—"}</td>
+                        <td className="px-4 py-2 text-zinc-500">{s.exemptReason || "—"}</td>
                         <td className="px-4 py-2 text-right">{formatMoney(s.grossCents)}</td>
                         <td className="px-4 py-2 text-right">{formatMoney(s.taxCents)}</td>
                         <td className="px-4 py-2 text-right">{formatMoney(s.totalCents)}</td>

@@ -1,0 +1,36 @@
+/** Business types a customer can be filed under (Customers page). */
+export const CUSTOMER_TYPES = [
+  "Mexican Restaurant",
+  "Italian Restaurant",
+  "Chinese Restaurant",
+  "Japanese / Sushi Restaurant",
+  "Thai Restaurant",
+  "Indian Restaurant",
+  "Mediterranean / Middle Eastern",
+  "Greek Restaurant",
+  "American Restaurant",
+  "Burger / Fast Food",
+  "Pizza",
+  "Seafood Restaurant",
+  "Steakhouse / BBQ",
+  "Latin American Restaurant",
+  "African / Caribbean Restaurant",
+  "Cafe / Coffee Shop",
+  "Bakery",
+  "Bar / Brewery",
+  "Catering",
+  "Food Truck",
+  "Grocery / Market",
+  "Convenience Store",
+  "Hotel",
+  "School / Institution",
+  "Church",
+  "Government",
+  "Contractor / Construction",
+  "Dealer / Reseller",
+  "Individual",
+  "Other",
+] as const;
+
+/** Why a customer is sales-tax exempt — grouped on the Sales Tax report. */
+export const TAX_EXEMPT_REASONS = ["Resale", "Church", "Government", "Out of state", "Nonprofit", "Other"] as const;

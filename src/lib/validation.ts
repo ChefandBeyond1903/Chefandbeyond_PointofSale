@@ -565,6 +565,8 @@ const customerTaxFields = {
   taxExempt: z.boolean(),
   taxExemptCertNumber: z.string().trim().max(120),
   taxExemptState: z.string().trim().max(60),
+  taxExemptReason: z.string().trim().max(60),
+  customerType: z.string().trim().max(80),
   // ISO date or ""/null; the route converts to a Date. null/"" clears it.
   taxExemptExpiresAt: dateInput.nullable(),
   paymentTerms: paymentTermsSchema,
@@ -580,6 +582,8 @@ export const customerCreateSchema = z.object({
   taxExempt: customerTaxFields.taxExempt.default(false),
   taxExemptCertNumber: customerTaxFields.taxExemptCertNumber.default(""),
   taxExemptState: customerTaxFields.taxExemptState.default(""),
+  taxExemptReason: customerTaxFields.taxExemptReason.default(""),
+  customerType: customerTaxFields.customerType.default(""),
   taxExemptExpiresAt: customerTaxFields.taxExemptExpiresAt.optional(),
   paymentTerms: customerTaxFields.paymentTerms.default(""),
 });
@@ -594,6 +598,8 @@ export const customerUpdateSchema = z.object({
   taxExempt: customerTaxFields.taxExempt.optional(),
   taxExemptCertNumber: customerTaxFields.taxExemptCertNumber.optional(),
   taxExemptState: customerTaxFields.taxExemptState.optional(),
+  taxExemptReason: customerTaxFields.taxExemptReason.optional(),
+  customerType: customerTaxFields.customerType.optional(),
   taxExemptExpiresAt: customerTaxFields.taxExemptExpiresAt.optional(),
   paymentTerms: customerTaxFields.paymentTerms.optional(),
 });

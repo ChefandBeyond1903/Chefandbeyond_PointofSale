@@ -203,6 +203,10 @@ model Customer {
   taxExemptExpiresAt  DateTime?
   taxExemptDocPath    String    @default("")
   taxExemptDocName    String    @default("")
+  // Why they're exempt (Resale / Church / Government / Out of state / …) — grouped on the Sales Tax report.
+  taxExemptReason     String    @default("")
+  // Kind of business (Mexican Restaurant, Bakery, …).
+  customerType        String    @default("")
 
   // Default payment terms for this customer's invoices ("" = due on receipt).
   // "" | "Due on receipt" | "Net 15" | "Net 30" | "Net 45" | "Net 60" | "Net 90".
@@ -417,6 +421,7 @@ model Sale {
   termsSnapshot             String    @default("")
   dueDate                   DateTime?
   customerTaxExemptSnapshot Boolean   @default(false)
+  customerTaxExemptReasonSnapshot String @default("")
 
   // Running total of everything collected against this sale (deposits +
   // balance payments), from the SalePayment rows. A deposit is a customer

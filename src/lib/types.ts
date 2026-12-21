@@ -85,6 +85,8 @@ export interface Customer {
   taxExempt: boolean;
   taxExemptCertNumber: string;
   taxExemptState: string;
+  taxExemptReason?: string;
+  customerType?: string;
   taxExemptExpiresAt: string | null;
   taxExemptDocPath: string;
   taxExemptDocName: string;
@@ -556,6 +558,8 @@ export interface TaxByStateReport {
   otherStates: (TaxByStateJurisdiction & { state: string })[];
   // KY + TN + every other state + unassigned, combined.
   total: TaxByStateJurisdiction;
+  // Tax-exempt sales grouped by the customer's exemption reason.
+  exemptByReason: { reason: string; saleCount: number; grossSalesCents: number }[];
   // Every counted sale, by invoice number.
   sales: {
     id: string;
@@ -566,6 +570,7 @@ export interface TaxByStateReport {
     customer: string;
     store: string;
     jurisdiction: string;
+    exemptReason: string;
     grossCents: number;
     taxCents: number;
     totalCents: number;
