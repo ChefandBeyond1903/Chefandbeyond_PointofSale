@@ -7,7 +7,7 @@ import { ok, toErrorResponse } from "@/lib/api";
 export async function GET() {
   try {
     const actor = await requireScopedUser();
-    const [products, inv] = await Promise.all([
+    const [products, inv, onOrderItems] = await Promise.all([
       prisma.product.findMany({
         where: { active: true, trackStock: true },
         orderBy: { name: "asc" },
@@ -18,9 +18,19 @@ export async function GET() {
         },
       }),
       prisma.storeInventory.groupBy({ by: ["productId"], _sum: { quantity: true } }),
+      // Units already on an open purchase order (ordered, not yet received).
+      prisma.purchaseOrderItem.findMany({
+        where: { productId: { not: null }, po: { status: { in: ["OPEN", "SENT"] } } },
+        select: { productId: true, quantity: true, receivedQuantity: true },
+      }),
     ]);
+    const onOrder = new Map<string, number>();
+    for (const i of onOrderItems) {
+      const left = Math.max(0, i.quantity - i.receivedQuantity);
+      if (left > 0) onOrder.set(i.productId!, (onOrder.get(i.productId!) ?? 0) + left);
+    }
     const onHand = new Map(inv.map((i) => [i.productId, i._sum.quantity ?? 0]));
-    const rows = products.map((p) => ({ ...p, onHand: onHand.get(p.id) ?? 0 }));
+    const rows = products.map((p) => ({ ...p, onHand: onHand.get(p.id) ?? 0, onOrder: onOrder.get(p.id) ?? 0 }));
     return ok({ rows, canEdit: actor.role === "ADMIN" || actor.role === "MANAGER" });
   } catch (err) {
     return toErrorResponse(err);

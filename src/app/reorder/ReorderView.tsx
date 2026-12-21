@@ -14,6 +14,8 @@ type Row = {
   reorderPoint: number;
   reorderQty: number;
   onHand: number;
+  /** Units already on an open purchase order, not yet received. */
+  onOrder: number;
 };
 
 type PoItem = {
@@ -47,12 +49,16 @@ const NO_VENDOR = "(No vendor)";
  * (reorderQty holds the keep-in-stock number.)
  */
 function suggestedQty(r: Row): number {
-  if (r.reorderQty > 0) return Math.max(1, r.reorderQty - r.onHand);
-  return Math.max(1, r.reorderPoint - r.onHand + 1);
+  // Units already on an open PO count toward the target, so nothing is ordered twice.
+  const have = r.onHand + r.onOrder;
+  if (r.reorderQty > 0) return Math.max(0, r.reorderQty - have);
+  return Math.max(0, r.reorderPoint - have + 1);
 }
 /** Tracked once a keep-in-stock number (or a reorder point) is set; low when on-hand is at or below the point (0 = when it runs out). */
 const isTracked = (r: Row) => r.reorderPoint > 0 || r.reorderQty > 0;
-const isLow = (r: Row) => isTracked(r) && r.onHand <= r.reorderPoint;
+const isLow = (r: Row) => isTracked(r) && r.onHand <= r.reorderPoint && suggestedQty(r) > 0;
+/** At/below the point, but open purchase orders already cover what's needed. */
+const isCovered = (r: Row) => isTracked(r) && r.onHand <= r.reorderPoint && r.onOrder > 0 && suggestedQty(r) === 0;
 
 export function ReorderView({ userId }: { userId: string }) {
   const router = useRouter();
@@ -356,6 +362,7 @@ export function ReorderView({ userId }: { userId: string }) {
                     <th className="px-2 py-2 text-right">On hand</th>
                     <th className="px-2 py-2 text-right">Reorder point</th>
                     <th className="px-2 py-2 text-right">Keep in stock</th>
+                    <th className="px-2 py-2 text-right">On order</th>
                     <th className="px-2 py-2 text-right">Cost</th>
                     <th className="px-2 py-2 text-right">Order</th>
                     <th className="px-4 py-2 text-right">Line total</th>
@@ -396,6 +403,15 @@ export function ReorderView({ userId }: { userId: string }) {
                           onCommit={(n) => n !== r.reorderQty && save(r.id, { reorderQty: n })}
                         />
                       </td>
+                      <td className="px-2 py-2 text-right tabular-nums">
+                        {r.onOrder > 0 ? (
+                          <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800" title="Already on an open purchase order">
+                            {r.onOrder}
+                          </span>
+                        ) : (
+                          <span className="text-zinc-300">—</span>
+                        )}
+                      </td>
                       <td className="px-2 py-2 text-right tabular-nums text-zinc-500">{formatMoney(r.costCents)}</td>
                       <td className="px-2 py-2 text-right">
                         <NumField
@@ -408,6 +424,9 @@ export function ReorderView({ userId }: { userId: string }) {
                         {formatMoney(effectiveQty(r) * r.costCents)}
                         {isLow(r) && (
                           <div className="mt-0.5 text-[10px] font-medium uppercase text-amber-700">Low</div>
+                        )}
+                        {isCovered(r) && (
+                          <div className="mt-0.5 text-[10px] font-medium uppercase text-sky-700">In order</div>
                         )}
                       </td>
                     </tr>
