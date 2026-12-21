@@ -6,6 +6,7 @@ import { requireScopedUser, requireScopedRole, scopeStoreId } from "@/lib/scope"
 import { purchaseOrderPatchSchema } from "@/lib/validation";
 import { parseDateInput } from "@/lib/date";
 import { computeSubtotalCents, itemAmountCents, assertPoNumberAvailable, withCbPrefix } from "@/lib/purchaseOrder";
+import { moveReceivedStock } from "@/lib/moveBillStock";
 import { ok, toErrorResponse } from "@/lib/api";
 
 type Params = { params: Promise<{ id: string }> };
@@ -154,6 +155,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
             vendorCreditCents: f.vendorCreditCents ?? current.vendorCreditCents,
           }) +
           expensesCents;
+      }
+
+      // Ship-to changed to another of our stores: stock already received
+      // against this PO moves from the old store to the new one.
+      if (f.shipTo !== undefined && f.shipTo.trim()) {
+        const shipToStore = await tx.store.findFirst({
+          where: { name: { equals: f.shipTo.trim(), mode: "insensitive" } },
+          select: { id: true },
+        });
+        if (shipToStore) await moveReceivedStock(tx, id, shipToStore.id);
       }
 
       return tx.purchaseOrder.update({
