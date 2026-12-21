@@ -199,7 +199,7 @@ export async function GET(req: NextRequest) {
           hasOpenAccount: vendorRow?.hasOpenAccount ?? false,
         };
       })
-      .sort((a, b) => b.paidCents - a.paidCents);
+      .sort((a, b) => a.vendor.localeCompare(b.vendor, undefined, { sensitivity: "base" }));
 
     function sumRows(list: typeof rows) {
       return list.reduce(
