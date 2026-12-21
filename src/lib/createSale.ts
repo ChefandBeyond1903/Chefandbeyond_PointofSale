@@ -415,8 +415,15 @@ export async function createSale(user: SessionUser, raw: unknown) {
       if (clash) throw new HttpError(409, `Invoice #${body.number} already exists.`);
       number = body.number;
     } else {
-      const last = await tx.sale.findFirst({ orderBy: { number: "desc" }, select: { number: true } });
-      number = (last?.number ?? 0) + 1;
+      // Website orders carry the website's own 100000+ numbers; the store
+      // invoices are a separate series, so each continues from its own latest.
+      const WEBSITE_BASE = 100000;
+      const last = await tx.sale.findFirst({
+        where: isWebsiteStore ? { number: { gte: WEBSITE_BASE } } : { number: { lt: WEBSITE_BASE } },
+        orderBy: { number: "desc" },
+        select: { number: true },
+      });
+      number = (last?.number ?? (isWebsiteStore ? WEBSITE_BASE : 0)) + 1;
     }
     const saleDate = body.saleDate ? parseEventDate(body.saleDate) : new Date();
 
