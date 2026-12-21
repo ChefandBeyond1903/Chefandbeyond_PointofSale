@@ -644,6 +644,9 @@ export function InvoiceForm({
       // before ever looking at dryRun). Send whatever's currently picked so
       // totaling/previewing doesn't itself get rejected before the real save
       // (with the real amount/tender) replaces this.
+      // Nothing received yet: tell the server it's an unpaid invoice (otherwise it
+      // wants a payment method and the live total/tax preview fails).
+      ...(noAmount ? { leaveUnpaid: true } : {}),
       ...(!leaveUnpaid && !noAmount ? { paymentMethod } : {}),
       ...(!leaveUnpaid && !noAmount && paymentMethod === "CHECK" ? { checkNumber: checkNumber.trim() } : {}),
       ...(manualTaxOpen && manualTaxState.trim().length === 2
