@@ -44,23 +44,37 @@ export function InventoryView() {
     [data],
   );
 
-  async function adjust(productId: string, storeId: string, name: string, storeName: string, cur: number) {
-    const raw = prompt(`On-hand for "${name}" at ${storeName}:`, String(cur));
-    if (raw === null) return;
-    const quantity = parseInt(raw.replace(/[^0-9-]/g, ""), 10);
-    if (!Number.isFinite(quantity)) {
-      setError("Enter a whole number");
-      return;
-    }
+  // Count dialog: − / + buttons (or type) set the new on-hand, then Save.
+  const [counting, setCounting] = useState<{
+    productId: string;
+    storeId: string;
+    name: string;
+    storeName: string;
+    cur: number;
+    qty: number;
+  } | null>(null);
+  const [savingCount, setSavingCount] = useState(false);
+
+  function adjust(productId: string, storeId: string, name: string, storeName: string, cur: number) {
+    setError(null);
+    setCounting({ productId, storeId, name, storeName, cur, qty: cur });
+  }
+
+  async function saveCount() {
+    if (!counting) return;
+    setSavingCount(true);
     setError(null);
     try {
       await api("/api/inventory", {
         method: "POST",
-        body: JSON.stringify({ productId, storeId, quantity }),
+        body: JSON.stringify({ productId: counting.productId, storeId: counting.storeId, quantity: counting.qty }),
       });
+      setCounting(null);
       load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not adjust");
+    } finally {
+      setSavingCount(false);
     }
   }
 
@@ -265,6 +279,80 @@ export function InventoryView() {
           </tbody>
         </table>
       </div>
+      {counting && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
+          onClick={() => !savingCount && setCounting(null)}
+        >
+          <div className="card w-full max-w-sm p-5" onClick={(e) => e.stopPropagation()}>
+            <p className="text-xs uppercase tracking-wide text-zinc-400">{counting.storeName}</p>
+            <h2 className="mb-1 text-base font-semibold">{counting.name}</h2>
+            <p className="mb-4 text-sm text-zinc-500">Currently {counting.cur}</p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                aria-label="Subtract one"
+                onClick={() => setCounting((c) => c && { ...c, qty: c.qty - 1 })}
+                className="btn-secondary h-14 w-14 text-3xl leading-none"
+              >
+                −
+              </button>
+              <input
+                className="input h-14 w-28 text-center text-2xl font-semibold tabular-nums"
+                inputMode="numeric"
+                value={counting.qty}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                  const n = parseInt(e.target.value.replace(/[^0-9-]/g, ""), 10);
+                  setCounting((c) => c && { ...c, qty: Number.isFinite(n) ? n : 0 });
+                }}
+              />
+              <button
+                type="button"
+                aria-label="Add one"
+                onClick={() => setCounting((c) => c && { ...c, qty: c.qty + 1 })}
+                className="btn-secondary h-14 w-14 text-3xl leading-none"
+              >
+                +
+              </button>
+            </div>
+            <div className="mt-3 flex justify-center gap-2">
+              {[5, 10].map((n) => (
+                <span key={n} className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCounting((c) => c && { ...c, qty: c.qty - n })}
+                    className="btn-ghost px-2 py-0.5 text-xs"
+                  >
+                    −{n}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCounting((c) => c && { ...c, qty: c.qty + n })}
+                    className="btn-ghost px-2 py-0.5 text-xs"
+                  >
+                    +{n}
+                  </button>
+                </span>
+              ))}
+            </div>
+            {counting.qty !== counting.cur && (
+              <p className="mt-3 text-center text-xs text-zinc-500">
+                {counting.qty - counting.cur > 0 ? "+" : "−"}
+                {Math.abs(counting.qty - counting.cur)} from current
+              </p>
+            )}
+            <div className="mt-4 flex gap-2">
+              <button onClick={() => setCounting(null)} disabled={savingCount} className="btn-secondary flex-1">
+                Cancel
+              </button>
+              <button onClick={saveCount} disabled={savingCount} className="btn-primary flex-1">
+                {savingCount ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
