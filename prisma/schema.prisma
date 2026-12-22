@@ -152,6 +152,10 @@ model Vendor {
   name                String   @unique
   contact             String   @default("")
   email               String   @default("")
+  // Copied (cc) on every purchase order emailed to this vendor — comma/semicolon separated.
+  ccEmail             String   @default("")
+  // The sales rep group this vendor belongs to (free text, picked from the ones already used).
+  repGroup            String   @default("")
   phone               String   @default("")
   address             String   @default("")
   notes               String   @default("")

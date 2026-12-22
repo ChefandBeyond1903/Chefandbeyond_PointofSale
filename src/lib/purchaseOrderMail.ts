@@ -36,7 +36,10 @@ export async function loadPurchaseOrderMail(id: string, actor: Actor) {
   // The PO's own email field wins; otherwise the vendor's saved email.
   const poTo = parseEmailList(po.email);
   const to = poTo.length ? poTo : parseEmailList(vendor?.email ?? "");
-  const cc = parseEmailList(po.ccBcc).filter((e) => !to.includes(e));
+  // The PO's own cc, plus the vendor's standing cc list (deduped, never repeating a To).
+  const cc = [...new Set([...parseEmailList(po.ccBcc), ...parseEmailList(vendor?.ccEmail ?? "")])].filter(
+    (e) => !to.includes(e),
+  );
   return {
     po,
     company,

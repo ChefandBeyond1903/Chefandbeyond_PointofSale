@@ -19,6 +19,8 @@ type Draft = {
   name: string;
   contact: string;
   email: string;
+  ccEmail: string;
+  repGroup: string;
   phone: string;
   address: string;
   notes: string;
@@ -34,6 +36,8 @@ const emptyDraft: Draft = {
   name: "",
   contact: "",
   email: "",
+  ccEmail: "",
+  repGroup: "",
   phone: "",
   address: "",
   notes: "",
@@ -58,6 +62,11 @@ export function VendorsView({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
+  // Every rep group already used on a vendor — the dropdown choices.
+  const repGroups = useMemo(
+    () => [...new Set(vendors.map((v) => (v.repGroup ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [vendors],
+  );
   const [historyVendor, setHistoryVendor] = useState<Vendor | null>(null);
   // Merge mergeFrom's products/bills/POs/history into another vendor, then
   // delete mergeFrom from the directory.
@@ -133,6 +142,8 @@ export function VendorsView({
       name: v.name,
       contact: v.contact,
       email: v.email,
+      ccEmail: v.ccEmail ?? "",
+      repGroup: v.repGroup ?? "",
       phone: v.phone,
       address: v.address,
       notes: v.notes,
@@ -154,6 +165,8 @@ export function VendorsView({
       name: draft.name,
       contact: draft.contact,
       email: draft.email,
+      ccEmail: draft.ccEmail,
+      repGroup: draft.repGroup,
       phone: draft.phone,
       address: draft.address,
       notes: draft.notes,
@@ -395,6 +408,8 @@ export function VendorsView({
                               name: v.name,
                               contact: v.contact,
                               email: v.email,
+                              ccEmail: v.ccEmail ?? "",
+                              repGroup: v.repGroup ?? "",
                               phone: v.phone,
                               address: v.address,
                               notes: v.notes,
@@ -538,6 +553,23 @@ export function VendorsView({
                 />
               </div>
               <div>
+                <label className="label">CC email</label>
+                <input
+                  className="input"
+                  placeholder="Copied on every PO email — separate several with commas"
+                  value={draft.ccEmail}
+                  onChange={(e) => setDraft({ ...draft, ccEmail: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label">Rep group</label>
+                <RepGroupField
+                  value={draft.repGroup}
+                  groups={repGroups}
+                  onChange={(v) => setDraft({ ...draft, repGroup: v })}
+                />
+              </div>
+              <div>
                 <label className="label">Address</label>
                 <textarea
                   className="input"
@@ -646,5 +678,63 @@ export function VendorsView({
         </div>
       )}
     </div>
+  );
+}
+
+
+/** Dropdown of the rep groups already in use, plus "+ Add new…" to type one in manually. */
+function RepGroupField({
+  value,
+  groups,
+  onChange,
+}: {
+  value: string;
+  groups: string[];
+  onChange: (v: string) => void;
+}) {
+  const known = !value || groups.includes(value);
+  const [adding, setAdding] = useState(false);
+  if (adding || !known) {
+    return (
+      <div className="flex gap-2">
+        <input
+          className="input"
+          autoFocus={adding}
+          placeholder="Type the rep group name"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          className="btn-secondary shrink-0"
+          onClick={() => {
+            setAdding(false);
+            if (!groups.includes(value)) onChange("");
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
+  return (
+    <select
+      className="input"
+      value={value}
+      onChange={(e) => {
+        if (e.target.value === "__new") {
+          setAdding(true);
+          onChange("");
+        } else onChange(e.target.value);
+      }}
+    >
+      <option value="">— None —</option>
+      {groups.map((g) => (
+        <option key={g} value={g}>
+          {g}
+        </option>
+      ))}
+      <option value="__new">+ Add new rep group…</option>
+    </select>
   );
 }

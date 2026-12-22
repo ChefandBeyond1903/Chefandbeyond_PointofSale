@@ -50,6 +50,8 @@ export interface Vendor {
   name: string;
   contact: string;
   email: string;
+  ccEmail?: string;
+  repGroup?: string;
   phone: string;
   address: string;
   notes: string;
