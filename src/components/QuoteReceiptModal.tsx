@@ -188,7 +188,11 @@ export function QuoteReceiptModal({
             <PrintPaperToggle value={paper} onChange={setPaper} />
             <div className="ml-auto flex flex-1 gap-2">
               <button
-                onClick={() => window.print()}
+                onClick={() =>
+                  quote && paper === "full"
+                    ? window.open(`/api/quotes/${quote.id}/pdf`, "_blank", "noopener")
+                    : window.print()
+                }
                 disabled={!quote}
                 className="btn-secondary flex-1"
               >

@@ -119,6 +119,10 @@ export function ReceiptModal({
                     void sharePdfToPrint(phonePdf, `/api/sales/${sale.id}/pdf`);
                   } else if (paper === "thermal") {
                     printThermalRoll(document.getElementById("receipt"));
+                  } else if (sale) {
+                    // Full page: open the PDF (same design) and print from its viewer —
+                    // the browser's own page-print preview could hang on this layout.
+                    window.open(`/api/sales/${sale.id}/pdf`, "_blank", "noopener");
                   } else {
                     window.print();
                   }
