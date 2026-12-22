@@ -85,6 +85,7 @@ type PoDraft = {
   memo: string;
   adj: BillAdjustmentValues;
   taxCents: number;
+  taxState?: string;
   itemLines: ItemRow[];
 };
 
@@ -195,6 +196,7 @@ export function PurchaseOrderForm({
   // vendor bill; they carry onto the first bill made from this PO.
   const [adj, setAdj] = useState<BillAdjustmentValues>(NO_ADJ);
   const [taxCents, setTaxCents] = useState(0);
+  const [taxState, setTaxState] = useState("");
   const [itemLines, setItemLines] = useState<ItemRow[]>([blankItem(), blankItem()]);
   const [draftRestored, setDraftRestored] = useState(false);
 
@@ -248,6 +250,7 @@ export function PurchaseOrderForm({
       vendorCreditCents: po.vendorCreditCents ?? 0,
     });
     setTaxCents(po.taxCents ?? 0);
+    setTaxState(po.taxState ?? "");
     setLoggedExpenses(
       (po.expenses ?? []).map((e) => ({ id: e.id, category: e.category, amountCents: e.amountCents })),
     );
@@ -326,6 +329,7 @@ export function PurchaseOrderForm({
           if (d.memo !== undefined) setMemo(d.memo);
           if (d.adj) setAdj({ ...NO_ADJ, ...d.adj });
           if (d.taxCents !== undefined) setTaxCents(d.taxCents);
+          if (d.taxState !== undefined) setTaxState(d.taxState);
           if (Array.isArray(d.itemLines) && d.itemLines.length > 0) setItemLines(d.itemLines);
         }
       }
@@ -367,6 +371,7 @@ export function PurchaseOrderForm({
         memo,
         adj,
         taxCents,
+        taxState,
         itemLines,
       };
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
@@ -395,6 +400,7 @@ export function PurchaseOrderForm({
     memo,
     adj,
     taxCents,
+    taxState,
     itemLines,
   ]);
 
@@ -598,6 +604,7 @@ export function PurchaseOrderForm({
       earlyPayDiscountBps: adj.earlyPayDiscountBps,
       vendorCreditCents: adj.vendorCreditCents,
       taxCents,
+      taxState,
       // These header fields and the category-line section were removed from the
       // form; send empties so a save clears any legacy values.
       messageToCustomer: "",
@@ -704,6 +711,7 @@ export function PurchaseOrderForm({
     setMemo("");
     setAdj(NO_ADJ);
     setTaxCents(0);
+    setTaxState("");
     setItemLines([blankItem(), blankItem()]);
     try {
       localStorage.removeItem(DRAFT_KEY);
@@ -1055,7 +1063,7 @@ export function PurchaseOrderForm({
               ))}
             {taxCents > 0 && (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-zinc-500">Tax</span>
+              <span className="text-zinc-500">Tax{taxState ? ` (${taxState})` : ""}</span>
               <MoneyInput
                 cents={taxCents}
                 onCentsChange={setTaxCents}
@@ -1236,7 +1244,12 @@ export function PurchaseOrderForm({
             What the vendor charges on top of the items. These carry onto the bill when you
             receive this order.
           </p>
-          <BillAdjustments values={adj} onChange={setAdj} itemsCents={itemTotal} />
+          <BillAdjustments
+            values={adj}
+            onChange={setAdj}
+            itemsCents={itemTotal}
+            tax={{ state: taxState, cents: taxCents, onState: setTaxState, onCents: setTaxCents }}
+          />
         </section>
       )}
 

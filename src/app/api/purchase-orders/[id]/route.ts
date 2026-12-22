@@ -81,6 +81,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (f.shippingCents !== undefined) data.shippingCents = f.shippingCents;
     if (f.dropShipFeeCents !== undefined) data.dropShipFeeCents = f.dropShipFeeCents;
     if (f.taxCents !== undefined) data.taxCents = f.taxCents;
+    if (f.taxState !== undefined) data.taxState = f.taxState;
     if (f.minOrderFeeCents !== undefined) data.minOrderFeeCents = f.minOrderFeeCents;
     if (f.processingFeeBps !== undefined) data.processingFeeBps = f.processingFeeBps;
     if (f.processingFeeCents !== undefined) data.processingFeeCents = f.processingFeeCents;

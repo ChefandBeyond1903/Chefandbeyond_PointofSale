@@ -194,6 +194,7 @@ export async function createPurchaseOrderRecord(
       shippingCents: f.shippingCents,
       dropShipFeeCents: f.dropShipFeeCents,
       taxCents: f.taxCents,
+      taxState: f.taxState,
       minOrderFeeCents: f.minOrderFeeCents,
       processingFeeBps: f.processingFeeBps,
       processingFeeCents: f.processingFeeCents,

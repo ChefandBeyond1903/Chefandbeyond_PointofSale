@@ -620,6 +620,8 @@ model PurchaseOrder {
   dropShipFeeCents Int     @default(0)
   // Sales tax the vendor charged on this invoice.
   taxCents         Int     @default(0)
+  // The state that tax was charged for (2-letter code), "" if not recorded.
+  taxState         String  @default("")
   // Same fee/discount fields as a Bill — entered on the PO and carried onto
   // the first bill made from it (see BillModal).
   minOrderFeeCents    Int @default(0)

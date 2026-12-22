@@ -4,6 +4,7 @@ import { useState } from "react";
 import { MoneyInput } from "@/components/MoneyInput";
 import { formatMoney } from "@/lib/money";
 import { earlyPayDiscountCents, processingFeePctCents } from "@/lib/billFees";
+import { US_STATE_CODES } from "@/lib/usStates";
 
 export type BillAdjustmentValues = {
   shippingCents: number;
@@ -24,11 +25,14 @@ export function BillAdjustments({
   onChange,
   itemsCents,
   disabled,
+  tax,
 }: {
   values: BillAdjustmentValues;
   onChange: (next: BillAdjustmentValues) => void;
   itemsCents: number;
   disabled?: boolean;
+  /** Sales tax the vendor charged (purchase orders): the state it was charged for and the amount. Not an expense. */
+  tax?: { state: string; cents: number; onState: (s: string) => void; onCents: (c: number) => void };
 }) {
   const set = (patch: Partial<BillAdjustmentValues>) => onChange({ ...values, ...patch });
   const [pctText, setPctText] = useState(
@@ -160,6 +164,38 @@ export function BillAdjustments({
         />
         <p className="mt-0.5 text-[11px] text-zinc-400">Credit applied against this bill.</p>
       </div>
+      {tax && (
+        <div className="sm:col-span-2">
+          <label className="label">Sales tax charged by vendor</label>
+          <div className="flex gap-2">
+            <select
+              className="input h-8 w-24"
+              value={tax.state}
+              disabled={disabled}
+              onChange={(e) => tax.onState(e.target.value)}
+              aria-label="State the tax was charged for"
+            >
+              <option value="">State</option>
+              {US_STATE_CODES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <MoneyInput
+              cents={tax.cents}
+              onCentsChange={tax.onCents}
+              disabled={disabled}
+              className={`${cls} flex-1`}
+              placeholder="Tax amount"
+            />
+          </div>
+          <p className="mt-0.5 text-[11px] text-zinc-400">
+            Tax the vendor charged for that state. It adds to what you owe but isn&rsquo;t booked as an
+            expense.
+          </p>
+        </div>
+      )}
       <p className="text-[11px] text-zinc-400 sm:col-span-3">
         Shipping, minimum order, drop ship and processing fees are recorded as operating
         expenses. Vendor credit and the discount only reduce the bill.

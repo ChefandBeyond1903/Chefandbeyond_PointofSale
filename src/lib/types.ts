@@ -372,6 +372,8 @@ export interface PurchaseOrder {
   shippingCents: number;
   dropShipFeeCents: number;
   taxCents: number;
+  /** State (2-letter) the vendor's tax was charged for. */
+  taxState?: string;
   minOrderFeeCents: number;
   processingFeeBps: number;
   processingFeeCents: number;
