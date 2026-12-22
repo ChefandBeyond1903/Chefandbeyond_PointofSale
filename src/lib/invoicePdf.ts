@@ -240,7 +240,10 @@ export async function buildInvoicePdf(
 
   const fineW = 270;
   const fine = wrap(quote?.finePrint ?? INVOICE_FINE_PRINT, font, 8, fineW);
-  const totalsH = tRows.length * 17 + 20 + 34;
+  // What the customer saves versus list price (same figure as the printed copy and the email).
+  const listSub = sale.listSubtotalCents || sale.subtotalCents;
+  const savedCents = listSub - (sale.subtotalCents - sale.discountCents);
+  const totalsH = tRows.length * 17 + 20 + 34 + (savedCents > 0 ? 22 : 0);
   const fineH = fine.length * 10.5 + 8;
   ensure(Math.max(totalsH, fineH) + 10);
   y -= 6;
@@ -259,7 +262,20 @@ export async function buildInvoicePdf(
     x: tx + 8, y: y - 1, size: 10, font, color: WHITE,
   });
   textRight(formatMoney(owing ? balance : sale.totalCents), amtR + 2, 15, bold, WHITE);
-  const totalsEnd = y - 24;
+  let totalsEnd = y - 24;
+  if (savedCents > 0) {
+    y -= 30;
+    textRight(
+      `${isQuote ? "You save" : "You saved"} ${formatMoney(savedCents)}${
+        listSub > 0 ? ` (${Math.round((savedCents / listSub) * 100)}% off)` : ""
+      }`,
+      amtR + 2,
+      10,
+      bold,
+      GREEN,
+    );
+    totalsEnd = y - 8;
+  }
 
   y = blockTop;
   for (const l of fine) {
