@@ -163,6 +163,29 @@ export function VendorsView({
     setPendingOpenId(null);
   }, [vendors, pendingOpenId]);
 
+  function openVendor(v: Vendor) {
+    if (!canManage) return;
+    setDraft({
+              id: v.id,
+              name: v.name,
+              contact: v.contact,
+              email: v.email,
+              ccEmail: v.ccEmail ?? "",
+              repGroup: v.repGroup ?? "",
+              techSupportPhone: v.techSupportPhone ?? "",
+              techSupportEmail: v.techSupportEmail ?? "",
+              phone: v.phone,
+              address: v.address,
+              notes: v.notes,
+              freightMinimumCents: v.freightMinimumCents,
+              rebatePct: v.rebateBps ? String(v.rebateBps / 100) : "",
+              usaFedRebatePct: v.usaFedRebateBps ? String(v.usaFedRebateBps / 100) : "",
+              strataBuyingGroup: v.strataBuyingGroup,
+              usaFedBuyingGroup: v.usaFedBuyingGroup,
+              hasOpenAccount: v.hasOpenAccount,
+    });
+  }
+
   async function save() {
     if (!draft) return;
     setSaving(true);
@@ -357,7 +380,11 @@ export function VendorsView({
               </EmptyRow>
             ) : (
               pg.pageItems.map((v) => (
-                <tr key={v.id}>
+                <tr
+                  key={v.id}
+                  onClick={() => openVendor(v)}
+                  className={canManage ? "cursor-pointer hover:bg-zinc-50" : ""}
+                >
                   <td className="px-4 py-2.5 font-medium">
                     {v.name}
                     {v.strataBuyingGroup && (
@@ -400,7 +427,7 @@ export function VendorsView({
                     {v.inStockProductCount ?? 0}
                   </td>
                   <td className="px-4 py-2.5 text-right text-zinc-400">{v.productCount ?? 0}</td>
-                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => setHistoryVendor(v)}
                       className="btn-ghost text-xs"
@@ -409,32 +436,6 @@ export function VendorsView({
                     </button>
                     {canManage && (
                       <>
-                        <button
-                          onClick={() =>
-                            setDraft({
-                              id: v.id,
-                              name: v.name,
-                              contact: v.contact,
-                              email: v.email,
-                              ccEmail: v.ccEmail ?? "",
-                              repGroup: v.repGroup ?? "",
-                              techSupportPhone: v.techSupportPhone ?? "",
-                              techSupportEmail: v.techSupportEmail ?? "",
-                              phone: v.phone,
-                              address: v.address,
-                              notes: v.notes,
-                              freightMinimumCents: v.freightMinimumCents,
-                              rebatePct: v.rebateBps ? String(v.rebateBps / 100) : "",
-                              usaFedRebatePct: v.usaFedRebateBps ? String(v.usaFedRebateBps / 100) : "",
-                              strataBuyingGroup: v.strataBuyingGroup,
-                              usaFedBuyingGroup: v.usaFedBuyingGroup,
-                              hasOpenAccount: v.hasOpenAccount,
-                            })
-                          }
-                          className="btn-ghost text-xs"
-                        >
-                          Edit
-                        </button>
                         <button
                           onClick={() => {
                             setMergeFrom(v);
