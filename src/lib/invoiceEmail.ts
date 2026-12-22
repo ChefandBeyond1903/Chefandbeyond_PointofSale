@@ -1,5 +1,6 @@
 import { formatBps, formatMoney } from "@/lib/money";
 import { INVOICE_FINE_PRINT } from "@/lib/invoiceFinePrint";
+import { modelFromSku } from "@/lib/modelNumber";
 
 export type EmailSale = {
   number: number;
@@ -120,7 +121,7 @@ export function buildInvoiceEmailHtml(opts: {
       return (
         `<tr>` +
         td(String(it.quantity), "left", "white-space:nowrap;") +
-        td(it.skuSnapshot ? esc(it.skuSnapshot) : "—", "left", "font-weight:600;font-size:12px;word-break:break-word;") +
+        td(it.skuSnapshot ? esc(modelFromSku(it.skuSnapshot)) : "—", "left", "font-weight:600;font-size:12px;word-break:break-word;") +
         td(
           esc(it.nameSnapshot) +
             (sub.length ? `<div style="font-size:12px;color:#8b93a1;margin-top:2px;">${sub.join("<br>")}</div>` : ""),

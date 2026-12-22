@@ -13,6 +13,7 @@ import { invoiceParties, type PartyBlock } from "@/lib/invoiceParties";
 
 import { INVOICE_FINE_PRINT } from "@/lib/invoiceFinePrint";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
+import { modelFromSku } from "@/lib/modelNumber";
 
 export { INVOICE_FINE_PRINT };
 
@@ -279,7 +280,7 @@ export function FullInvoice({
           return (
             <div key={it.id} className="receipt-line border-b border-zinc-300 px-2 py-1.5">
               <div className={`grid ${cols} items-start gap-x-2`}>
-                <span className="break-words font-semibold">{it.skuSnapshot || ""}</span>
+                <span className="break-words font-semibold">{modelFromSku(it.skuSnapshot)}</span>
                 <span className="break-words">{it.nameSnapshot}</span>
                 <span className="text-right">{it.quantity}</span>
                 <span className="whitespace-nowrap text-right">{formatMoney(it.unitPriceCents)}</span>
@@ -479,11 +480,11 @@ export function ReceiptBody({
                 <div key={it.id} className={`receipt-line py-1 ${full ? "border-b border-dotted border-zinc-200" : "border-b border-dashed border-black py-1.5"}`}>
                   <div className={`grid ${cols} items-start gap-x-2`}>
                     <span>{it.quantity}</span>
-                    {full && <span className="break-words">{it.skuSnapshot || "—"}</span>}
+                    {full && <span className="break-words">{modelFromSku(it.skuSnapshot) || "—"}</span>}
                     <span className="break-words">
                       {it.nameSnapshot}
                       {!full && it.skuSnapshot ? (
-                        <span className="block text-[10px] text-zinc-500">Model: {it.skuSnapshot}</span>
+                        <span className="block text-[10px] text-zinc-500">Model: {modelFromSku(it.skuSnapshot)}</span>
                       ) : null}
                       {!full && (
                         <span className="block text-[10px] text-zinc-500">

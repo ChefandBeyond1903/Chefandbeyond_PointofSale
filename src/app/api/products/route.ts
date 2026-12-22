@@ -1,3 +1,4 @@
+import { modelFromSku } from "@/lib/modelNumber";
 import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -66,6 +67,7 @@ export async function GET(req: NextRequest) {
         vendor: true,
         excludeFromRebate: true,
         buyingGroup: true,
+        modelNumber: true,
         reorderPoint: true,
         reorderQty: true,
         categoryId: true,
@@ -148,6 +150,7 @@ export async function POST(req: NextRequest) {
         sku: data.sku,
         barcode: data.barcode,
         description: data.description,
+        modelNumber: data.modelNumber || modelFromSku(data.sku),
         priceCents: data.priceCents,
         costCents: data.costCents,
         umrpCents: data.umrpCents,

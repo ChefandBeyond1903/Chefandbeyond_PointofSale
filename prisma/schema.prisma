@@ -286,6 +286,8 @@ model Product {
   sku         String  @unique
   barcode     String? @unique
   description String?
+  // Manufacturer model number — the SKU without its 3-letter vendor prefix.
+  modelNumber String  @default("")
   priceCents  Int
   costCents   Int     @default(0)
   // Unilateral minimum resale price, in cents. The item may never be sold

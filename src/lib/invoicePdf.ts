@@ -10,6 +10,7 @@ import {
   type EmailCompany,
   type EmailSale,
 } from "@/lib/invoiceEmail";
+import { modelFromSku } from "@/lib/modelNumber";
 
 const RED = rgb(0.886, 0.106, 0.141);
 const GREEN = rgb(0.239, 0.545, 0.184);
@@ -200,7 +201,7 @@ export async function buildInvoicePdf(
   drawHead();
   for (const it of sale.items) {
     const net = it.unitPriceCents * it.quantity - it.discountCents;
-    const modelLines = it.skuSnapshot ? wrap(it.skuSnapshot, bold, 9.5, descX - modelX - 8) : [];
+    const modelLines = it.skuSnapshot ? wrap(modelFromSku(it.skuSnapshot), bold, 9.5, descX - modelX - 8) : [];
     const lines = wrap(it.nameSnapshot, font, 9.5, descW);
     const subs: string[] = [];
     if (it.discountCents > 0) subs.push(`Discount on this line: - ${formatMoney(it.discountCents)}`);

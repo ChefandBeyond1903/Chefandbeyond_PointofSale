@@ -1,5 +1,6 @@
 "use client";
 
+import { modelFromSku } from "@/lib/modelNumber";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiError, describeApiError } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
@@ -46,6 +47,7 @@ type Draft = {
   sku: string;
   barcode: string;
   description: string;
+  modelNumber: string;
   priceCents: number;
   costCents: number;
   umrpCents: number;
@@ -65,6 +67,7 @@ const emptyDraft: Draft = {
   sku: "",
   barcode: "",
   description: "",
+  modelNumber: "",
   priceCents: 0,
   costCents: 0,
   umrpCents: 0,
@@ -426,6 +429,7 @@ export function ProductManager({
       sku: p.sku,
       barcode: p.barcode ?? "",
       description: p.description ?? "",
+      modelNumber: p.modelNumber ?? "",
       priceCents: p.priceCents,
       costCents: p.costCents,
       umrpCents: p.umrpCents,
@@ -488,6 +492,7 @@ export function ProductManager({
       sku: p.sku ? `${p.sku}-COPY` : "",
       barcode: "", // barcodes are unique — don't copy
       description: p.description ?? "",
+      modelNumber: "", // follows the new SKU
       priceCents: p.priceCents,
       costCents: p.costCents,
       umrpCents: p.umrpCents,
@@ -558,6 +563,7 @@ export function ProductManager({
       sku: draft.sku,
       barcode: draft.barcode || undefined,
       description: draft.description || undefined,
+      modelNumber: draft.modelNumber.trim() || modelFromSku(draft.sku),
       priceCents: draft.priceCents,
       costCents: draft.costCents,
       // Only an admin may set/change the resale floor.
@@ -1010,6 +1016,15 @@ export function ProductManager({
                   className="input"
                   value={draft.sku}
                   onChange={(e) => setDraft({ ...draft, sku: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label">Model #</label>
+                <input
+                  className="input"
+                  placeholder={modelFromSku(draft.sku) || "From the SKU"}
+                  value={draft.modelNumber}
+                  onChange={(e) => setDraft({ ...draft, modelNumber: e.target.value })}
                 />
               </div>
               <div>

@@ -148,6 +148,7 @@ export interface Product {
   barcode: string | null;
   /** Omitted by the product list endpoint unless it's called with detail=1. */
   description?: string | null;
+  modelNumber?: string;
   priceCents: number;
   costCents: number;
   umrpCents: number;
