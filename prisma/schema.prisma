@@ -156,6 +156,9 @@ model Vendor {
   ccEmail             String   @default("")
   // The sales rep group this vendor belongs to (free text, picked from the ones already used).
   repGroup            String   @default("")
+  // Technical support for this brand.
+  techSupportPhone    String   @default("")
+  techSupportEmail    String   @default("")
   phone               String   @default("")
   address             String   @default("")
   notes               String   @default("")

@@ -52,6 +52,8 @@ export interface Vendor {
   email: string;
   ccEmail?: string;
   repGroup?: string;
+  techSupportPhone?: string;
+  techSupportEmail?: string;
   phone: string;
   address: string;
   notes: string;

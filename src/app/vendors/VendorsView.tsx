@@ -21,6 +21,8 @@ type Draft = {
   email: string;
   ccEmail: string;
   repGroup: string;
+  techSupportPhone: string;
+  techSupportEmail: string;
   phone: string;
   address: string;
   notes: string;
@@ -38,6 +40,8 @@ const emptyDraft: Draft = {
   email: "",
   ccEmail: "",
   repGroup: "",
+  techSupportPhone: "",
+  techSupportEmail: "",
   phone: "",
   address: "",
   notes: "",
@@ -144,6 +148,8 @@ export function VendorsView({
       email: v.email,
       ccEmail: v.ccEmail ?? "",
       repGroup: v.repGroup ?? "",
+      techSupportPhone: v.techSupportPhone ?? "",
+      techSupportEmail: v.techSupportEmail ?? "",
       phone: v.phone,
       address: v.address,
       notes: v.notes,
@@ -167,6 +173,8 @@ export function VendorsView({
       email: draft.email,
       ccEmail: draft.ccEmail,
       repGroup: draft.repGroup,
+      techSupportPhone: draft.techSupportPhone,
+      techSupportEmail: draft.techSupportEmail,
       phone: draft.phone,
       address: draft.address,
       notes: draft.notes,
@@ -410,6 +418,8 @@ export function VendorsView({
                               email: v.email,
                               ccEmail: v.ccEmail ?? "",
                               repGroup: v.repGroup ?? "",
+                              techSupportPhone: v.techSupportPhone ?? "",
+                              techSupportEmail: v.techSupportEmail ?? "",
                               phone: v.phone,
                               address: v.address,
                               notes: v.notes,
@@ -568,6 +578,31 @@ export function VendorsView({
                   groups={repGroups}
                   onChange={(v) => setDraft({ ...draft, repGroup: v })}
                 />
+              </div>
+              <div className="rounded-md border border-zinc-200 p-3">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  Technical support
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label">Support phone</label>
+                    <input
+                      className="input"
+                      inputMode="tel"
+                      value={draft.techSupportPhone}
+                      onChange={(e) => setDraft({ ...draft, techSupportPhone: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="label">Support email</label>
+                    <input
+                      className="input"
+                      type="email"
+                      value={draft.techSupportEmail}
+                      onChange={(e) => setDraft({ ...draft, techSupportEmail: e.target.value })}
+                    />
+                  </div>
+                </div>
               </div>
               <div>
                 <label className="label">Address</label>
