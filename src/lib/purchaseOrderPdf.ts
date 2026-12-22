@@ -6,6 +6,8 @@ import type { EmailCompany } from "@/lib/invoiceEmail";
 
 export type PdfPurchaseOrder = {
   poNumber: string;
+  /** Who created the PO — printed in the header. */
+  createdBy?: { name: string } | null;
   vendor: string;
   poDate: Date;
   /** From the Vendor record (not the PO's own mailing address, which is ours). */
@@ -134,6 +136,15 @@ export async function buildPurchaseOrderPdf(po: PdfPurchaseOrder, company: Email
     textCenter(label, x + 54, 133, 7.5, bold, WHITE);
     textCenter(value, x + 54, 150, 8.5, bold);
   };
+  if (po.createdBy?.name) {
+    // Shrink long names so they stay inside the box.
+    const nm = po.createdBy.name;
+    const size = nm.length > 18 ? 7 : 8.5;
+    rect(230, 122, 108, 33, { border: true });
+    rect(230, 122, 108, 15, { fill: RED });
+    textCenter("CREATED BY", 284, 133, 7.5, bold, WHITE);
+    textCenter(nm, 284, 150, size, bold);
+  }
   metaBox(344, "P.O. NO.", po.poNumber);
   metaBox(458, "DATE", poDateText(po.poDate));
 

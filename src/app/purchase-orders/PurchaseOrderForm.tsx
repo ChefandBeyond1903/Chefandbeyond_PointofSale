@@ -144,12 +144,14 @@ export function PurchaseOrderForm({
   readOnly = false,
   role,
   userId,
+  userName,
   storeId,
 }: {
   id?: string;
   readOnly?: boolean;
   role?: "CASHIER" | "MANAGER" | "ADMIN";
   userId?: string;
+  userName?: string;
   /** The signed-in user's own store — a new PO ships there by default. */
   storeId?: string;
 }) {
@@ -180,6 +182,7 @@ export function PurchaseOrderForm({
   // ---- form state ----
   const [vendor, setVendor] = useState("");
   const [status, setStatus] = useState<PurchaseOrderStatus>("OPEN");
+  const [createdByName, setCreatedByName] = useState(userName ?? "");
   const [poNumber, setPoNumber] = useState(defaultPoNumber());
   const [poNumberConflict, setPoNumberConflict] = useState<{ poNumber: string; vendor: string } | null>(
     null,
@@ -233,6 +236,7 @@ export function PurchaseOrderForm({
     setVendor(po.vendor);
     setStatus(po.status);
     setPoNumber(po.poNumber);
+    setCreatedByName(po.createdBy?.name ?? "");
     setEmail(po.email);
     setCcBcc(po.ccBcc);
     setShowCcBcc(!!po.ccBcc);
@@ -1029,6 +1033,12 @@ export function PurchaseOrderForm({
                 </p>
               )}
             </div>
+            {createdByName && (
+              <div>
+                <label className="label">Created by</label>
+                <input className="input bg-zinc-50" value={createdByName} readOnly />
+              </div>
+            )}
             <div>
               <label className="label">Store</label>
               <input

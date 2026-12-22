@@ -13,6 +13,7 @@ export async function loadPurchaseOrderMail(id: string, actor: Actor) {
     include: {
       items: { orderBy: { sortOrder: "asc" } },
       sale: { select: { number: true, websiteOrderNumber: true } },
+      createdBy: { select: { name: true } },
     },
   });
   const scoped = scopeStoreId(actor);
