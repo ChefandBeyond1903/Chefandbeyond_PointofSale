@@ -783,9 +783,6 @@ export function ProductManager({
               </div>
               {canManage && (
                 <div className="mt-2 flex gap-2 border-t border-zinc-100 pt-2">
-                  <button onClick={() => startEdit(p)} className="btn-ghost px-2 py-0.5 text-xs">
-                    Edit
-                  </button>
                   <button
                     onClick={() => startDuplicate(p)}
                     className="btn-ghost px-2 py-0.5 text-xs"
@@ -894,9 +891,13 @@ export function ProductManager({
               </tr>
             ) : (
               pg.pageItems.map((p) => (
-                <tr key={p.id} className={p.active ? "" : "opacity-50"}>
+                <tr
+                  key={p.id}
+                  onClick={() => canManage && startEdit(p)}
+                  className={`${p.active ? "" : "opacity-50"} ${canManage ? "cursor-pointer hover:bg-zinc-50" : ""}`}
+                >
                   {canManage && (
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         aria-label={`Select ${p.name}`}
@@ -905,7 +906,7 @@ export function ProductManager({
                       />
                     </td>
                   )}
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => canManage && toggleFavorite(p)}
                       disabled={!canManage}
@@ -919,17 +920,7 @@ export function ProductManager({
                     </button>
                   </td>
                   <td className="px-4 py-2.5 font-semibold">
-                    {canManage ? (
-                      <button
-                        onClick={() => startEdit(p)}
-                        className="text-left hover:text-indigo-600 hover:underline"
-                        title="Edit product"
-                      >
-                        {modelOf(p)}
-                      </button>
-                    ) : (
-                      modelOf(p)
-                    )}
+                    {modelOf(p)}
                   </td>
                   <td className="px-4 py-2.5">
                     {p.name}
@@ -958,12 +949,9 @@ export function ProductManager({
                       <span className="text-zinc-300">∞</span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     {canManage ? (
                       <>
-                        <button onClick={() => startEdit(p)} className="btn-ghost text-xs">
-                          Edit
-                        </button>
                         <button onClick={() => startDuplicate(p)} className="btn-ghost text-xs">
                           Duplicate
                         </button>
