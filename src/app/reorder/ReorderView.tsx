@@ -142,8 +142,9 @@ export function ReorderView({ userId }: { userId: string }) {
     for (const r of rows) {
       const v = r.vendor.trim() || NO_VENDOR;
       if (vendor && v !== vendor) continue;
-      // Searching looks through every product, not just the low ones.
-      if (lowOnly && !term && !isLow(r)) continue;
+      // Searching only finds items you keep in stock AND that need ordering —
+      // anything you already have enough of stays out of the results.
+      if ((lowOnly || term) && !isLow(r)) continue;
       if (term && !`${r.name} ${r.sku} ${modelFromSku(r.sku)}`.toLowerCase().includes(term)) continue;
       m.set(v, [...(m.get(v) ?? []), r]);
     }
