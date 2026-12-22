@@ -6,12 +6,13 @@ import { api, ApiError } from "@/lib/client";
 import { useLockBodyScroll } from "@/lib/phonePrint";
 import { formatMoney, formatBps } from "@/lib/money";
 import { InvoiceModal } from "@/components/InvoiceModal";
-import { QuoteReceiptModal } from "@/components/QuoteReceiptModal";
+import { QuoteReceiptModal, QUOTE_FINE_PRINT } from "@/components/QuoteReceiptModal";
+import { FullInvoice } from "@/components/ReceiptModal";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
 import { QuoteStatusPill } from "@/components/QuoteStatusPill";
 import { MoneyInput } from "@/components/MoneyInput";
 import { phoneDigits, formatPhone } from "@/lib/phone";
-import type { Customer, QuoteDetail } from "@/lib/types";
+import type { Company, Customer, QuoteDetail } from "@/lib/types";
 
 type ProductLite = { id: string; name: string; sku: string; priceCents: number };
 type EditLine = {
@@ -49,6 +50,12 @@ export function QuoteModal({
   useLockBodyScroll();
   const [printing, setPrinting] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const [company, setCompany] = useState<Company | null>(null);
+  useEffect(() => {
+    api<{ company: Company }>("/api/company")
+      .then((r) => setCompany(r.company))
+      .catch(() => {});
+  }, []);
 
   // Editing the quote's note / line items (swap a product, change qty/price).
   const [editOpen, setEditOpen] = useState(false);
@@ -731,64 +738,8 @@ export function QuoteModal({
               </p>
             )}
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-sm">
-                <thead className="text-left text-xs uppercase tracking-wide text-zinc-400">
-                  <tr>
-                    <th className="py-1.5">Qty</th>
-                    <th className="py-1.5">Item</th>
-                    <th className="py-1.5 text-right">Unit</th>
-                    <th className="py-1.5 text-right">Line</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {quote.items.map((it) => (
-                    <tr key={it.id}>
-                      <td className="py-1.5">{it.quantity}</td>
-                      <td className="py-1.5">
-                        {it.nameSnapshot}
-                        <span className="block text-xs text-zinc-400">{it.skuSnapshot}</span>
-                      </td>
-                      <td className="py-1.5 text-right">{formatMoney(it.unitPriceCents)}</td>
-                      <td className="py-1.5 text-right">{formatMoney(it.lineTotalCents)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="text-sm">
-                  <tr>
-                    <td colSpan={3} className="py-1 text-right text-zinc-500">
-                      Subtotal
-                    </td>
-                    <td className="py-1 text-right">{formatMoney(quote.subtotalCents)}</td>
-                  </tr>
-                  <tr>
-                    <td colSpan={3} className="py-1 text-right text-zinc-500">
-                      Discount
-                    </td>
-                    <td className="py-1 text-right">− {formatMoney(quote.discountCents)}</td>
-                  </tr>
-                  {quote.shippingCents > 0 && (
-                    <tr>
-                      <td colSpan={3} className="py-1 text-right text-zinc-500">
-                        Shipping
-                      </td>
-                      <td className="py-1 text-right">{formatMoney(quote.shippingCents)}</td>
-                    </tr>
-                  )}
-                  <tr>
-                    <td colSpan={3} className="py-1 text-right text-zinc-500">
-                      Tax{quote.taxRateBps ? ` (${formatBps(quote.taxRateBps)} est.)` : ""}
-                    </td>
-                    <td className="py-1 text-right">{formatMoney(quote.taxCents)}</td>
-                  </tr>
-                  <tr className="font-bold">
-                    <td colSpan={3} className="py-1 text-right">
-                      Total
-                    </td>
-                    <td className="py-1 text-right">{formatMoney(quote.totalCents)}</td>
-                  </tr>
-                </tfoot>
-              </table>
+            <div className="mx-auto max-w-3xl overflow-x-auto rounded-md border border-zinc-200 bg-white p-4 shadow-sm sm:p-8">
+              <FullInvoice sale={null} quote={quote} company={company} finePrint={QUOTE_FINE_PRINT} />
             </div>
             <p className="mt-2 text-xs text-zinc-400">
               Tax is an estimate at the store&rsquo;s current rate — the invoice recalculates it for
