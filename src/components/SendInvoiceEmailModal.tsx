@@ -10,12 +10,16 @@ export function SendInvoiceEmailModal({
   label,
   defaultTo = "",
   onClose,
+  kind = "invoice",
 }: {
+  /** The sale's id — or the quote's id when kind is "quote". */
   saleId: string;
   label: string;
   defaultTo?: string;
   onClose: () => void;
+  kind?: "invoice" | "quote";
 }) {
+  const endpoint = kind === "quote" ? `/api/quotes/${saleId}/email` : `/api/sales/${saleId}/email`;
   const [to, setTo] = useState(defaultTo);
   const [message, setMessage] = useState("");
   const [configured, setConfigured] = useState<boolean | null>(null);
@@ -24,16 +28,16 @@ export function SendInvoiceEmailModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ configured: boolean }>(`/api/sales/${saleId}/email`)
+    api<{ configured: boolean }>(endpoint)
       .then((r) => setConfigured(r.configured))
       .catch(() => setConfigured(null));
-  }, [saleId]);
+  }, [endpoint]);
 
   async function send() {
     setError(null);
     setSending(true);
     try {
-      await api(`/api/sales/${saleId}/email`, {
+      await api(endpoint, {
         method: "POST",
         body: JSON.stringify({ to: to.trim(), message: message.trim() || undefined }),
       });
@@ -54,7 +58,7 @@ export function SendInvoiceEmailModal({
       }}
     >
       <div className="card w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="mb-3 text-base font-semibold">Email invoice {label}</h2>
+        <h2 className="mb-3 text-base font-semibold">Email {kind} {label}</h2>
         {sent ? (
           <>
             <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
@@ -84,7 +88,7 @@ export function SendInvoiceEmailModal({
             <label className="label mt-3">Message (optional)</label>
             <textarea
               className="input min-h-20"
-              placeholder="Added above the invoice, e.g. “Thanks for your order!”"
+              placeholder={kind === "quote" ? "Added above the quote, e.g. “Here’s the quote we discussed.”" : "Added above the invoice, e.g. “Thanks for your order!”"}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />

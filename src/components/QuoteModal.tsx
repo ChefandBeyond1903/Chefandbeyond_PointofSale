@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/client";
 import { formatMoney, formatBps } from "@/lib/money";
 import { InvoiceModal } from "@/components/InvoiceModal";
 import { QuoteReceiptModal } from "@/components/QuoteReceiptModal";
+import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
 import { QuoteStatusPill } from "@/components/QuoteStatusPill";
 import { MoneyInput } from "@/components/MoneyInput";
 import { phoneDigits, formatPhone } from "@/lib/phone";
@@ -45,6 +46,7 @@ export function QuoteModal({
   const [busy, setBusy] = useState(false);
   const [viewSaleId, setViewSaleId] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [emailing, setEmailing] = useState(false);
 
   // Editing the quote's note / line items (swap a product, change qty/price).
   const [editOpen, setEditOpen] = useState(false);
@@ -400,6 +402,9 @@ export function QuoteModal({
                   className="btn-secondary px-3 py-1 text-sm"
                 >
                   Print / Save as PDF
+                </button>
+                <button onClick={() => setEmailing(true)} className="btn-secondary px-3 py-1 text-sm">
+                  Email
                 </button>
                 {isAdmin && quote.status !== "CONVERTED" && (
                   <button
@@ -805,6 +810,16 @@ export function QuoteModal({
 
       {printing && quote && (
         <QuoteReceiptModal quote={quote} onClose={() => setPrinting(false)} />
+      )}
+
+      {emailing && quote && (
+        <SendInvoiceEmailModal
+          kind="quote"
+          saleId={quote.id}
+          label={`Q-${quote.number}`}
+          defaultTo={quote.customerEmailSnapshot ?? ""}
+          onClose={() => setEmailing(false)}
+        />
       )}
     </div>
   );

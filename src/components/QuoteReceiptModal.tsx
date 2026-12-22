@@ -8,11 +8,9 @@ import { PrintPaperToggle, usePrintPaper } from "@/components/PrintPaperToggle";
 import type { Company, Quote } from "@/lib/types";
 import { FullInvoice } from "@/components/ReceiptModal";
 
-// Printed on every quote.
-export const QUOTE_FINE_PRINT =
-  "This is a price quote, not an invoice — nothing has been charged. Prices, availability, and " +
-  "estimated tax are subject to change until an order is placed. Valid for 30 days from the date " +
-  "above unless stated otherwise.";
+import { QUOTE_FINE_PRINT } from "@/lib/quoteFinePrint";
+
+export { QUOTE_FINE_PRINT };
 
 /**
  * The printable version of a quote — same look as the sale receipt (logo,

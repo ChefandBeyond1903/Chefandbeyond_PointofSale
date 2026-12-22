@@ -43,7 +43,13 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number): stri
 }
 
 /** A letter-size PDF of one invoice. Returns the raw bytes. */
-export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): Promise<Uint8Array> {
+export async function buildInvoicePdf(
+  sale: EmailSale,
+  company: EmailCompany,
+  /** Render a quote instead: "QUOTE Q-n", valid-until, estimated total, no due date / payments. */
+  quote?: { validUntil: Date; finePrint: string },
+): Promise<Uint8Array> {
+  const isQuote = !!quote;
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -156,10 +162,22 @@ export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): P
   const created = sale.createdAt.toLocaleDateString("en-US", { timeZone: "America/Chicago" });
   const terms = sale.termsSnapshot || (sale.dueDate ? "" : "Due on receipt");
   const dueText = sale.dueDate ? dateOnly(sale.dueDate) : created;
-  band(`INVOICE ${invoiceLabel(sale).replace(/^#/, "")}`, 28, partyTop + 12, []);
-  band("", 24, partyTop - 20, [["DATE", created], ...(terms ? ([["TERMS", terms]] as [string, string][]) : [])]);
-  band("", 24, partyTop - 50, [["DUE DATE", dueText]]);
-  let boxEnd = partyTop - 74;
+  band(
+    isQuote ? `QUOTE ${invoiceLabel(sale)}` : `INVOICE ${invoiceLabel(sale).replace(/^#/, "")}`,
+    28,
+    partyTop + 12,
+    [],
+  );
+  if (quote) {
+    band("", 24, partyTop - 20, [
+      ["DATE", created],
+      ["VALID UNTIL", quote.validUntil.toLocaleDateString("en-US", { timeZone: "America/Chicago" })],
+    ]);
+  } else {
+    band("", 24, partyTop - 20, [["DATE", created], ...(terms ? ([["TERMS", terms]] as [string, string][]) : [])]);
+    band("", 24, partyTop - 50, [["DUE DATE", dueText]]);
+  }
+  let boxEnd = partyTop - (isQuote ? 44 : 74);
   if (sale.customerTaxExemptSnapshot) {
     page.drawText("Tax-exempt sale", { x: bx + 2, y: boxEnd - 10, size: 9, font, color: GRAY });
     boxEnd -= 16;
@@ -212,13 +230,16 @@ export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): P
   const paid = sale.amountPaidCents ?? 0;
   const tRows: [string, string][] = [["SUBTOTAL", formatMoney(sale.subtotalCents)]];
   if (sale.discountCents !== 0) tRows.push(["DISCOUNT", `-${formatMoney(sale.discountCents)}`]);
-  tRows.push([`TAX${sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}`, formatMoney(sale.taxCents)]);
+  tRows.push([
+    `TAX${sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)}${isQuote ? " est." : ""})` : isQuote ? " (est.)" : ""}`,
+    formatMoney(sale.taxCents),
+  ]);
   if (sale.shippingCents > 0) tRows.push(["SHIPPING", formatMoney(sale.shippingCents)]);
   tRows.push(["TOTAL", formatMoney(sale.totalCents)]);
   if (sale.status === "INVOICED" && paid > 0) tRows.push(["PAID", `-${formatMoney(paid)}`]);
 
   const fineW = 270;
-  const fine = wrap(INVOICE_FINE_PRINT, font, 8, fineW);
+  const fine = wrap(quote?.finePrint ?? INVOICE_FINE_PRINT, font, 8, fineW);
   const totalsH = tRows.length * 17 + 20 + 34;
   const fineH = fine.length * 10.5 + 8;
   ensure(Math.max(totalsH, fineH) + 10);
@@ -232,9 +253,11 @@ export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): P
     y -= 17;
   }
   y -= 10;
-  const owing = balance > 0;
-  page.drawRectangle({ x: tx, y: y - 12, width: right - tx, height: 32, color: owing ? RED : GREEN });
-  page.drawText(owing ? "TOTAL DUE" : "PAID IN FULL", { x: tx + 8, y: y - 1, size: 10, font, color: WHITE });
+  const owing = !isQuote && balance > 0;
+  page.drawRectangle({ x: tx, y: y - 12, width: right - tx, height: 32, color: owing || isQuote ? RED : GREEN });
+  page.drawText(isQuote ? "ESTIMATED TOTAL" : owing ? "TOTAL DUE" : "PAID IN FULL", {
+    x: tx + 8, y: y - 1, size: 10, font, color: WHITE,
+  });
   textRight(formatMoney(owing ? balance : sale.totalCents), amtR + 2, 15, bold, WHITE);
   const totalsEnd = y - 24;
 
@@ -245,7 +268,7 @@ export async function buildInvoicePdf(sale: EmailSale, company: EmailCompany): P
   }
   y = Math.min(y, totalsEnd) - 14;
   ensure(16);
-  text("Thank you for your business!", M, 10, bold, RED);
+  text(isQuote ? "Thank you for your interest!" : "Thank you for your business!", M, 10, bold, RED);
 
   return pdf.save();
 }

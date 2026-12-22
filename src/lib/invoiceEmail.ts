@@ -88,13 +88,16 @@ export function buildInvoiceEmailHtml(opts: {
   payUrl?: string;
   /** Overrides the big heading (default "Your invoice is ready!"). */
   heading?: string;
+  /** Render a quote instead of an invoice: estimated total, valid-until, no balance / pay button. */
+  quote?: { validUntil: Date; finePrint: string };
 }): string {
-  const { sale, company, message, logoUrl, payUrl, heading } = opts;
+  const { sale, company, message, logoUrl, payUrl, heading, quote } = opts;
+  const isQuote = !!quote;
   const storeName = sale.storeNameSnapshot || company?.name || "Chef and Beyond";
   const address = sale.storeAddressSnapshot || company?.address || "";
   const phone = sale.storePhoneSnapshot || company?.phone || "";
   const balance = balanceDueCents(sale);
-  const owing = balance > 0;
+  const owing = !isQuote && balance > 0;
   const name = greetingName(sale);
 
   const row = (label: string, value: string, bold = false, color = "#52525b") =>
@@ -130,7 +133,9 @@ export function buildInvoiceEmailHtml(opts: {
     company?.website,
   ].filter(Boolean) as string[];
 
-  const intro = owing
+  const intro = isQuote
+    ? `Please find your detailed quote attached to this email for your review. Prices are valid for 30 days from the date of the quote.`
+    : owing
     ? `Please find the detailed invoice attached to this email for your review. We kindly request your prompt attention to settle this invoice by the due date shown above.`
     : `Please find your invoice attached to this email for your records. Thank you for your payment!`;
 
@@ -142,12 +147,12 @@ export function buildInvoiceEmailHtml(opts: {
 ${logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(company?.name || "Chef and Beyond")}" width="220" style="display:block;margin:0 auto;max-width:220px;height:auto;border:0;">` : `<div style="font-size:22px;font-weight:700;color:${NAVY};">${esc(storeName)}</div>`}
 </div>
 <div style="padding:8px 32px 28px;text-align:center;">
-<h1 style="margin:18px 0 18px;font-size:26px;line-height:1.2;color:${NAVY};">${esc(heading || "Your invoice is ready!")}</h1>
+<h1 style="margin:18px 0 18px;font-size:26px;line-height:1.2;color:${NAVY};">${esc(heading || (isQuote ? "Your quote is ready!" : "Your invoice is ready!"))}</h1>
 <div style="background:#f6f8fb;border-radius:12px;padding:20px 16px;">
-<div style="font-size:11px;letter-spacing:1.5px;font-weight:700;color:#8b93a1;">${owing ? "BALANCE DUE" : "PAID IN FULL"}</div>
-<div style="font-size:38px;line-height:1.15;font-weight:800;color:${owing ? NAVY : GREEN};margin-top:4px;">${formatMoney(balance)}</div>
-<div style="margin-top:10px;color:#52525b;">Total <strong>${formatMoney(sale.totalCents)}</strong>${sale.dueDate ? ` &nbsp;·&nbsp; Due <strong>${dateOnly(sale.dueDate)}</strong>` : ""}</div>
-<div style="margin-top:4px;color:#8b93a1;font-size:12px;">Invoice ${esc(invoiceLabel(sale))} · ${sale.createdAt.toLocaleDateString("en-US", { timeZone: "America/Chicago" })}${sale.termsSnapshot ? ` · ${esc(sale.termsSnapshot)}` : ""}</div>
+<div style="font-size:11px;letter-spacing:1.5px;font-weight:700;color:#8b93a1;">${isQuote ? "ESTIMATED TOTAL" : owing ? "BALANCE DUE" : "PAID IN FULL"}</div>
+<div style="font-size:38px;line-height:1.15;font-weight:800;color:${owing || isQuote ? NAVY : GREEN};margin-top:4px;">${formatMoney(isQuote ? sale.totalCents : balance)}</div>
+${isQuote ? `<div style="margin-top:10px;color:#52525b;">Valid until <strong>${quote!.validUntil.toLocaleDateString("en-US", { timeZone: "America/Chicago" })}</strong></div>` : `<div style="margin-top:10px;color:#52525b;">Total <strong>${formatMoney(sale.totalCents)}</strong>${sale.dueDate ? ` &nbsp;·&nbsp; Due <strong>${dateOnly(sale.dueDate)}</strong>` : ""}</div>`}
+<div style="margin-top:4px;color:#8b93a1;font-size:12px;">${isQuote ? "Quote" : "Invoice"} ${esc(invoiceLabel(sale))} · ${sale.createdAt.toLocaleDateString("en-US", { timeZone: "America/Chicago" })}${sale.termsSnapshot ? ` · ${esc(sale.termsSnapshot)}` : ""}</div>
 ${owing && payUrl ? `<div style="margin-top:20px;"><a href="${esc(payUrl)}" style="display:inline-block;background:${GREEN};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:999px;">Pay ${formatMoney(balance)} now</a><div style="margin-top:8px;font-size:11px;color:#8b93a1;">Secure card payment powered by Stripe</div></div>` : ""}
 </div>
 </div>
@@ -156,7 +161,7 @@ ${owing && payUrl ? `<div style="margin-top:20px;"><a href="${esc(payUrl)}" styl
 ${name ? `<p style="margin:0 0 12px;">Dear ${esc(name)},</p>` : ""}
 ${message ? `<p style="margin:0 0 12px;white-space:pre-line;">${esc(message)}</p>` : ""}
 <p style="margin:0 0 12px;">${intro}</p>
-<p style="margin:0 0 12px;">If you have any questions or concerns regarding the invoice or need further clarification regarding the charges, please do not hesitate to reach us.</p>
+<p style="margin:0 0 12px;">${isQuote ? "If you have any questions about this quote or would like to place an order, please do not hesitate to reach us." : "If you have any questions or concerns regarding the invoice or need further clarification regarding the charges, please do not hesitate to reach us."}</p>
 <p style="margin:0 0 12px;">We greatly appreciate your business and look forward to your continued partnership.</p>
 </div>
 
@@ -166,9 +171,9 @@ ${message ? `<p style="margin:0 0 12px;white-space:pre-line;">${esc(message)}</p
 <table style="width:100%;border-collapse:collapse;margin-top:10px;">
 ${row("Subtotal", formatMoney(sale.subtotalCents))}
 ${sale.discountCents !== 0 ? row("Discount", `− ${formatMoney(sale.discountCents)}`) : ""}
-${row(`Tax${sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}${sale.customerTaxExemptSnapshot ? " — exempt" : ""}`, formatMoney(sale.taxCents))}
+${row(`Tax${sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)}${isQuote ? " est." : ""})` : isQuote ? " (est.)" : ""}${sale.customerTaxExemptSnapshot ? " — exempt" : ""}`, formatMoney(sale.taxCents))}
 ${sale.shippingCents > 0 ? row("Shipping", formatMoney(sale.shippingCents)) : ""}
-${row("Total", formatMoney(sale.totalCents), true, NAVY)}
+${row(isQuote ? "Estimated total" : "Total", formatMoney(sale.totalCents), true, NAVY)}
 ${sale.status === "INVOICED" && (sale.amountPaidCents ?? 0) > 0 ? row("Paid", `− ${formatMoney(sale.amountPaidCents ?? 0)}`) : ""}
 ${owing ? row("Balance due", formatMoney(balance), true, "#b91c1c") : ""}
 </table>
@@ -182,7 +187,7 @@ ${owing ? row("Balance due", formatMoney(balance), true, "#b91c1c") : ""}
 <div style="margin:20px 32px 0;padding:16px 0 0;border-top:1px solid #eef0f3;font-size:12px;color:#6b7280;">
 ${legalLines.map(esc).join("<br>")}
 </div>
-<div style="padding:14px 32px 28px;font-size:10.5px;line-height:1.45;color:#9aa1ad;">${esc(INVOICE_FINE_PRINT)}</div>
+<div style="padding:14px 32px 28px;font-size:10.5px;line-height:1.45;color:#9aa1ad;">${esc(quote?.finePrint ?? INVOICE_FINE_PRINT)}</div>
 </div>
 <p style="text-align:center;font-size:11px;color:#9aa1ad;margin:14px 0 0;">${esc(company?.name || storeName)}</p>
 </div></body></html>`;
