@@ -1,5 +1,6 @@
 "use client";
 
+import { modelFromSku } from "@/lib/modelNumber";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/client";
 import { usePaged } from "@/lib/usePaged";
@@ -7,6 +8,8 @@ import { useSort } from "@/lib/useSort";
 import { SortTh } from "@/components/SortTh";
 import { Pager } from "@/components/Pager";
 import type { InventoryRow, InventorySnapshot } from "@/lib/types";
+
+const modelOf = (r: { sku: string; modelNumber?: string }) => r.modelNumber || modelFromSku(r.sku);
 
 export function InventoryView() {
   const [data, setData] = useState<InventorySnapshot | null>(null);
@@ -75,7 +78,7 @@ export function InventoryView() {
   // "store:<id>" sorts that store's on-hand; everything else is a plain column.
   const { sorted, sortKey, sortDir, sortBy } = useSort<InventoryRow, string>(rows, (r, key) => {
     if (key === "name") return r.name;
-    if (key === "sku") return r.sku;
+    if (key === "model") return modelOf(r);
     if (key === "vendor") return r.vendor;
     if (key === "total") return r.total;
     if (key.startsWith("store:")) return r.byStore[key.slice(6)] ?? 0;
@@ -89,7 +92,7 @@ export function InventoryView() {
         <h1 className="text-xl font-semibold">Inventory</h1>
         <input
           className="input max-w-xs"
-          placeholder="Search name, SKU, vendor…"
+          placeholder="Search model #…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -128,16 +131,14 @@ export function InventoryView() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">
+                  <p className="break-all font-semibold">{modelOf(r)}</p>
+                  <p className="text-sm">
                     {r.name}
                     {!r.trackStock && (
                       <span className="ml-1 text-xs text-zinc-400">(not tracked)</span>
                     )}
                   </p>
-                  <p className="break-all text-xs text-zinc-400">
-                    {r.sku}
-                    {r.vendor ? ` · ${r.vendor}` : ""}
-                  </p>
+                  {r.vendor ? <p className="text-xs text-zinc-400">{r.vendor}</p> : null}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-[10px] uppercase tracking-wide text-zinc-400">Total</p>
@@ -176,11 +177,11 @@ export function InventoryView() {
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
             <tr>
-              <SortTh sortKey="name" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
-                Product
+              <SortTh sortKey="model" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
+                Model #
               </SortTh>
-              <SortTh sortKey="sku" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
-                SKU
+              <SortTh sortKey="name" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
+                Description
               </SortTh>
               <SortTh sortKey="vendor" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
                 Vendor
@@ -227,13 +228,13 @@ export function InventoryView() {
             ) : (
               pg.pageItems.map((r) => (
                 <tr key={r.productId} className={r.active ? "" : "opacity-50"}>
-                  <td className="px-4 py-2.5 font-medium">
+                  <td className="px-4 py-2.5 font-semibold">{modelOf(r)}</td>
+                  <td className="px-4 py-2.5">
                     {r.name}
                     {!r.trackStock && (
                       <span className="ml-2 text-xs text-zinc-400">(not tracked)</span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-zinc-500">{r.sku}</td>
                   <td className="px-4 py-2.5 text-zinc-500">{r.vendor || "—"}</td>
                   {stores.map((s) => {
                     const qty = r.byStore[s.id] ?? 0;

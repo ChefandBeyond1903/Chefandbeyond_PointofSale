@@ -14,6 +14,8 @@ import { Pager } from "@/components/Pager";
 import { LabelSheetModal } from "@/components/LabelSheetModal";
 import { InvoiceModal } from "@/components/InvoiceModal";
 
+const modelOf = (r: { sku: string; modelNumber?: string }) => r.modelNumber || modelFromSku(r.sku);
+
 type ProductSaleHistory = {
   saleId: string;
   number: number;
@@ -248,7 +250,7 @@ export function ProductManager({
         case "name":
           return p.name;
         case "sku":
-          return p.sku;
+          return modelOf(p);
         case "vendor":
           return p.vendor;
         case "category":
@@ -758,11 +760,11 @@ export function ProductManager({
                   disabled={!canManage}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <p className="font-medium">
+                  <p className="break-all font-semibold">{modelOf(p)}</p>
+                  <p className="text-sm">
                     {p.name}
                     {!p.active && <span className="ml-1 text-xs text-zinc-400">(archived)</span>}
                   </p>
-                  <p className="break-all text-xs text-zinc-400">{p.sku}</p>
                   <p className="text-xs text-zinc-400">
                     {p.vendor || "—"}
                     {p.category?.name ? ` · ${p.category.name}` : ""}
@@ -824,11 +826,11 @@ export function ProductManager({
                 </th>
               )}
               <th className="w-10 px-3 py-2.5" title="Show on register">★</th>
-              <SortTh sortKey="name" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
-                Name
-              </SortTh>
               <SortTh sortKey="sku" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
-                SKU
+                Model #
+              </SortTh>
+              <SortTh sortKey="name" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
+                Description
               </SortTh>
               <SortTh sortKey="vendor" activeKey={sortKey} dir={sortDir} onSort={sortBy} className="px-4 py-2.5">
                 Vendor
@@ -916,32 +918,22 @@ export function ProductManager({
                       {p.favorite ? "★" : "☆"}
                     </button>
                   </td>
-                  <td className="px-4 py-2.5 font-medium">
+                  <td className="px-4 py-2.5 font-semibold">
                     {canManage ? (
                       <button
                         onClick={() => startEdit(p)}
                         className="text-left hover:text-indigo-600 hover:underline"
                         title="Edit product"
                       >
-                        {p.name}
+                        {modelOf(p)}
                       </button>
                     ) : (
-                      p.name
+                      modelOf(p)
                     )}
-                    {!p.active && <span className="ml-2 text-xs text-zinc-400">(archived)</span>}
                   </td>
-                  <td className="px-4 py-2.5 text-zinc-500">
-                    {canManage ? (
-                      <button
-                        onClick={() => startEdit(p)}
-                        className="hover:text-indigo-600 hover:underline"
-                        title="Edit product"
-                      >
-                        {p.sku}
-                      </button>
-                    ) : (
-                      p.sku
-                    )}
+                  <td className="px-4 py-2.5">
+                    {p.name}
+                    {!p.active && <span className="ml-2 text-xs text-zinc-400">(archived)</span>}
                   </td>
                   <td className="px-4 py-2.5 text-zinc-500">
                     {p.vendor || "—"}

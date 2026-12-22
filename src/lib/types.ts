@@ -179,6 +179,7 @@ export interface InventoryRow {
   productId: string;
   name: string;
   sku: string;
+  modelNumber?: string;
   vendor: string;
   trackStock: boolean;
   active: boolean;

@@ -18,18 +18,12 @@ export async function GET(req: NextRequest) {
     const where: Prisma.ProductWhereInput = {};
     if (!includeInactive) where.active = true;
     if (q) {
-      // Order- and format-independent: every term must appear somewhere in the
-      // name, description, SKU, barcode, or vendor (case-insensitive), any order.
+      // Inventory search is by model number only; every term must appear in it
+      // (case-insensitive), in any order.
       const terms = searchTerms(q);
       if (terms.length) {
         where.AND = terms.map((term) => ({
-          OR: [
-            { name: { contains: term, mode: "insensitive" } },
-            { description: { contains: term, mode: "insensitive" } },
-            { sku: { contains: term, mode: "insensitive" } },
-            { barcode: { contains: term, mode: "insensitive" } },
-            { vendor: { contains: term, mode: "insensitive" } },
-          ],
+          modelNumber: { contains: term, mode: "insensitive" },
         }));
       }
     }
@@ -45,7 +39,7 @@ export async function GET(req: NextRequest) {
         where,
         orderBy: { name: "asc" },
         take: 5000,
-        select: { id: true, name: true, sku: true, vendor: true, trackStock: true, active: true },
+        select: { id: true, name: true, sku: true, modelNumber: true, vendor: true, trackStock: true, active: true },
       }),
       prisma.storeInventory.findMany({
         select: { productId: true, storeId: true, quantity: true },
