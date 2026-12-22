@@ -1,5 +1,6 @@
 "use client";
 
+import { modelFromSku } from "@/lib/modelNumber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -49,10 +50,13 @@ type ProductLite = {
   id: string;
   name: string;
   sku: string;
+  modelNumber?: string;
   costCents: number;
   description: string | null;
   vendor: string;
 };
+
+const modelOf = (p: ProductLite) => p.modelNumber || modelFromSku(p.sku);
 
 const uid = () =>
   typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
@@ -438,7 +442,10 @@ export function PurchaseOrderForm({
   // Free-typed text in the Product/Service box: match an exact product name if
   // there is one, otherwise keep the typed text as a plain line.
   function onProductPick(rowKey: string, name: string) {
-    const match = products.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+    const t = name.trim().toLowerCase();
+    const match = products.find(
+      (p) => modelOf(p).toLowerCase() === t || p.sku.toLowerCase() === t || p.name.toLowerCase() === t,
+    );
     setItemLines((rows) =>
       rows.map((r) =>
         r.key !== rowKey
@@ -448,7 +455,7 @@ export function PurchaseOrderForm({
               productService: name,
               productId: match?.id ?? null,
               sku: match ? match.sku : r.sku,
-              description: match?.description ?? r.description,
+              description: match ? match.name : r.description,
               rateCents: match ? match.costCents : r.rateCents,
               quantity: r.quantity || (match ? 1 : 0),
             },
@@ -464,10 +471,10 @@ export function PurchaseOrderForm({
           ? r
           : {
               ...r,
-              productService: p.name,
+              productService: modelOf(p),
               productId: p.id,
               sku: p.sku,
-              description: p.description ?? r.description,
+              description: p.name,
               rateCents: p.costCents,
               quantity: r.quantity || 1,
             },
@@ -1096,19 +1103,22 @@ export function PurchaseOrderForm({
           </div>
         }
       >
-        <table className="w-full min-w-[1000px] text-sm">
+        <datalist id="po-customer-list">
+          {customers.map((c) => (
+            <option key={c.id} value={c.name} />
+          ))}
+        </datalist>
+        <table className="w-full min-w-[900px] text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-zinc-400">
             <tr>
               <th className="w-8 py-1.5"></th>
               <th className="w-8 py-1.5">#</th>
-              <th className="py-1.5">Product/Service</th>
-              <th className="w-28 py-1.5">SKU</th>
+              <th className="w-44 py-1.5">Model #</th>
               <th className="py-1.5">Description</th>
               <th className="w-20 py-1.5 text-right">Qty</th>
               <th className="w-28 py-1.5 text-right">Rate</th>
               <th className="w-28 py-1.5 text-right">Amount</th>
-              <th className="py-1.5">Customer/Project</th>
-              <th className="py-1.5">Class</th>
+              <th className="w-48 py-1.5">Customer/Project</th>
               <th className="w-16 py-1.5"></th>
             </tr>
           </thead>
@@ -1141,15 +1151,6 @@ export function PurchaseOrderForm({
                       onText={(t) => onProductPick(row.key, t)}
                       onSelect={(p) => onProductSelect(row.key, p)}
                       onAddNew={() => setQuickAddRowKey(row.key)}
-                    />
-                  </td>
-                  <td className="py-1 pr-2">
-                    <input
-                      className="input h-8"
-                      value={row.sku}
-                      onChange={(e) =>
-                        setItemLines((r) => r.map((x) => (x.key === row.key ? { ...x, sku: e.target.value } : x)))
-                      }
                     />
                   </td>
                   <td className="py-1 pr-2">
@@ -1192,20 +1193,13 @@ export function PurchaseOrderForm({
                   <td className="py-1 pr-2">
                     <input
                       className="input h-8"
+                      list="po-customer-list"
+                      placeholder="Search customers…"
                       value={row.customerProject}
                       onChange={(e) =>
                         setItemLines((r) =>
                           r.map((x) => (x.key === row.key ? { ...x, customerProject: e.target.value } : x)),
                         )
-                      }
-                    />
-                  </td>
-                  <td className="py-1 pr-2">
-                    <input
-                      className="input h-8"
-                      value={row.klass}
-                      onChange={(e) =>
-                        setItemLines((r) => r.map((x) => (x.key === row.key ? { ...x, klass: e.target.value } : x)))
                       }
                     />
                   </td>
@@ -1450,13 +1444,15 @@ function ProductPicker({
     if (!terms.length) return [];
     return products
       .filter((p) => {
-        const hay = `${p.name} ${p.sku}`.toLowerCase();
+        const hay = `${p.name} ${p.sku} ${modelOf(p)}`.toLowerCase();
         return terms.every((t) => hay.includes(t));
       })
       .slice(0, 30);
   }, [products, value]);
 
-  const exactMatch = products.some((p) => p.name.toLowerCase() === value.trim().toLowerCase());
+  const exactMatch = products.some(
+    (p) => p.name.toLowerCase() === value.trim().toLowerCase() || modelOf(p).toLowerCase() === value.trim().toLowerCase(),
+  );
   const showAddNew = !!onAddNew && !!value.trim() && !exactMatch;
 
   useEffect(() => {
@@ -1493,7 +1489,7 @@ function ProductPicker({
       <input
         ref={inputRef}
         className="input h-8"
-        placeholder="Name or model no."
+        placeholder="Model # or name"
         value={value}
         onChange={(e) => {
           onText(e.target.value);
@@ -1517,8 +1513,8 @@ function ProductPicker({
                 setOpen(false);
               }}
             >
-              <span className="font-medium">{p.name}</span>
-              <span className="ml-2 text-xs text-zinc-400">{p.sku}</span>
+              <span className="font-medium">{modelOf(p)}</span>
+              <span className="ml-2 text-xs text-zinc-400">{p.name}</span>
             </button>
           ))}
           {showAddNew && (
