@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/client";
 import { useLockBodyScroll } from "@/lib/phonePrint";
-import { formatMoney, formatBps } from "@/lib/money";
 import { InvoiceModal } from "@/components/InvoiceModal";
 import { QuoteReceiptModal, QUOTE_FINE_PRINT } from "@/components/QuoteReceiptModal";
 import { FullInvoice } from "@/components/ReceiptModal";
