@@ -144,11 +144,14 @@ export function PurchaseOrderForm({
   readOnly = false,
   role,
   userId,
+  storeId,
 }: {
   id?: string;
   readOnly?: boolean;
   role?: "CASHIER" | "MANAGER" | "ADMIN";
   userId?: string;
+  /** The signed-in user's own store — a new PO ships there by default. */
+  storeId?: string;
 }) {
   const router = useRouter();
   const isEdit = !!id;
@@ -286,6 +289,12 @@ export function PurchaseOrderForm({
         setVendors(v.vendors);
         setProducts(p.products);
         setStores(s.stores);
+        // New PO: ship to the user's own store unless a draft / reorder already chose a place.
+        const own = !isEdit && storeId ? s.stores.find((x) => x.id === storeId) : undefined;
+        if (own) {
+          setShipTo((cur) => cur || own.name);
+          setShippingAddress((cur) => cur || own.address || "");
+        }
         setCustomers(c.customers);
         setCategories(cat.categories);
         if (isEdit) {
@@ -298,7 +307,7 @@ export function PurchaseOrderForm({
         setLoading(false);
       }
     })();
-  }, [id, isEdit, applyPo]);
+  }, [id, isEdit, applyPo, storeId]);
 
   // Restore an in-progress draft left from before a sign-out/reload — once,
   // on mount, before the save effect below starts overwriting it. Only for a
