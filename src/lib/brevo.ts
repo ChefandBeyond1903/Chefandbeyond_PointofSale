@@ -14,6 +14,8 @@ export async function sendBrevoEmail(opts: {
   subject: string;
   html: string;
   replyTo?: string;
+  /** Send from this address instead of BREVO_SENDER_EMAIL (must be a verified sender in Brevo). */
+  from?: string;
   cc?: string[];
   /** Silent copies — never shown to the recipients. */
   bcc?: string[];
@@ -31,7 +33,7 @@ export async function sendBrevoEmail(opts: {
     method: "POST",
     headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({
-      sender: { email: senderEmail, name: process.env.BREVO_SENDER_NAME || "Chef and Beyond" },
+      sender: { email: opts.from || senderEmail, name: process.env.BREVO_SENDER_NAME || "Chef and Beyond" },
       to: opts.to.map((email) => ({ email })),
       ...(opts.cc?.length ? { cc: opts.cc.map((email) => ({ email })) } : {}),
       // A bcc that's already a to/cc recipient would be a duplicate — drop it.

@@ -56,11 +56,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     await sendBrevoEmail({
       to,
       cc: parseEmailList(f.cc).filter((e) => !to.includes(e)),
+      // Purchase orders go out from the purchasing mailbox, with a silent copy kept there too.
+      from: "purchase@chefandbeyond.com",
       bcc: ["purchase@chefandbeyond.com"],
       subject: f.subject,
       html: purchaseOrderEmailHtml(f.body),
       attachments: [{ name: m.attachmentName, contentBase64: Buffer.from(pdf).toString("base64") }],
-      replyTo: m.company?.email || undefined,
+      replyTo: "purchase@chefandbeyond.com",
     });
 
     // Only a PO that hasn't progressed gets flipped to SENT.
