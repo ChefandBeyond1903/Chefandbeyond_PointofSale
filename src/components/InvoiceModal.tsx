@@ -56,6 +56,17 @@ function invoiceDateInput(d: string | Date): string {
   return new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
 }
 
+type OpenPoLite = {
+  id: string;
+  poNumber: string;
+  vendor: string;
+  status: string;
+  subtotalCents: number;
+  poDate: string;
+  items: { quantity: number; receivedQuantity: number }[];
+  _count: { items: number; bills: number };
+};
+
 export function InvoiceModal({
   saleId,
   onClose,
@@ -74,6 +85,12 @@ export function InvoiceModal({
   const [err, setErr] = useState<string | null>(null);
   const [pickerVendor, setPickerVendor] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
+  // An open PO for the same vendor already exists — ask before making a new one.
+  const [mergeDialog, setMergeDialog] = useState<{
+    vendor: string;
+    items: { productId: string; quantity: number }[];
+    pos: OpenPoLite[];
+  } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [emailing, setEmailing] = useState(false);
   // vendor name -> free-freight minimum (cents); 0 / missing means none.
@@ -514,16 +531,106 @@ export function InvoiceModal({
 
     setBusyVendor(pickerVendor);
     setErr(null);
+    // Any open PO for this vendor (nothing received or billed yet)? Let the
+    // user decide whether to add these items to it.
+    try {
+      const res = await api<{ purchaseOrders: OpenPoLite[] }>(
+        `/api/purchase-orders?vendor=${encodeURIComponent(pickerVendor)}&take=100`,
+      );
+      const open = res.purchaseOrders.filter(
+        (po) =>
+          (po.status === "OPEN" || po.status === "SENT") &&
+          po._count.bills === 0 &&
+          po.items.every((i) => i.receivedQuantity === 0),
+      );
+      if (open.length > 0) {
+        setMergeDialog({ vendor: pickerVendor, items, pos: open });
+        setBusyVendor(null);
+        return;
+      }
+    } catch {
+      // Couldn't check — carry on and create a new PO rather than block.
+    }
+    await createNewPo(pickerVendor, items);
+  }
+
+  async function createNewPo(vendor: string, items: { productId: string; quantity: number }[]) {
+    setBusyVendor(vendor);
+    setErr(null);
     try {
       await api(`/api/sales/${saleId}/purchase-orders`, {
         method: "POST",
-        body: JSON.stringify({ vendor: pickerVendor, items }),
+        body: JSON.stringify({ vendor, items }),
       });
       setPickerVendor(null);
       setPicks({});
+      setMergeDialog(null);
       changed();
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "Could not create purchase order");
+    } finally {
+      setBusyVendor(null);
+    }
+  }
+
+  /** Add the chosen invoice items onto an existing open PO instead of creating a new one. */
+  async function addToExistingPo(po: OpenPoLite, items: { productId: string; quantity: number }[]) {
+    setBusyVendor(po.vendor);
+    setErr(null);
+    try {
+      const { purchaseOrder } = await api<{
+        purchaseOrder: {
+          items: {
+            productId: string | null;
+            nameSnapshot: string;
+            skuSnapshot: string;
+            description: string;
+            quantity: number;
+            unitCostCents: number;
+            customerProject: string;
+            klass: string;
+          }[];
+        };
+      }>(`/api/purchase-orders/${po.id}`);
+      const tag = `Invoice ${detail?.sale.number ?? ""}`.trim();
+      const lines = purchaseOrder.items.map((i) => ({
+        productId: i.productId,
+        productService: i.nameSnapshot,
+        sku: i.skuSnapshot,
+        description: i.description,
+        quantity: i.quantity,
+        rateCents: i.unitCostCents,
+        customerProject: i.customerProject,
+        klass: i.klass,
+      }));
+      for (const it of items) {
+        const pk = picks[it.productId];
+        const hit = lines.find((l) => l.productId === it.productId);
+        if (hit) {
+          hit.quantity += it.quantity;
+          if (!hit.customerProject) hit.customerProject = tag;
+        } else {
+          lines.push({
+            productId: it.productId,
+            productService: pk?.name ?? "",
+            sku: pk?.sku ?? "",
+            description: "",
+            quantity: it.quantity,
+            rateCents: pk?.unitCostCents ?? 0,
+            customerProject: tag,
+            klass: "",
+          });
+        }
+      }
+      await api(`/api/purchase-orders/${po.id}`, { method: "PATCH", body: JSON.stringify({ itemLines: lines }) });
+      setPickerVendor(null);
+      setPicks({});
+      setMergeDialog(null);
+      changed();
+      alert(`Added to ${po.poNumber}.`);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Could not add to that purchase order");
+      setMergeDialog(null);
     } finally {
       setBusyVendor(null);
     }
@@ -1651,6 +1758,54 @@ export function InvoiceModal({
           </>
         )}
       </div>
+
+      {mergeDialog && (
+        <div
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/40 p-4"
+          onClick={() => setMergeDialog(null)}
+        >
+          <div className="card w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-1 text-base font-semibold">
+              {mergeDialog.vendor} already has {mergeDialog.pos.length === 1 ? "an open order" : "open orders"}
+            </h3>
+            <p className="mb-3 text-sm text-zinc-500">
+              Add these items to one of them, or create a new purchase order from this invoice — your call.
+            </p>
+            <div className="mb-3 space-y-2">
+              {mergeDialog.pos.map((po) => (
+                <div key={po.id} className="flex items-center gap-3 rounded border border-zinc-200 p-2.5 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{po.poNumber}</div>
+                    <div className="text-xs text-zinc-500">
+                      {po.status} · {new Date(po.poDate).toLocaleDateString()} · {po._count.items} item
+                      {po._count.items === 1 ? "" : "s"} · {formatMoney(po.subtotalCents)}
+                    </div>
+                  </div>
+                  <button
+                    className="btn-secondary text-sm"
+                    disabled={!!busyVendor}
+                    onClick={() => addToExistingPo(po, mergeDialog.items)}
+                  >
+                    Add to this order
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <button
+                className="btn-secondary flex-1"
+                disabled={!!busyVendor}
+                onClick={() => createNewPo(mergeDialog.vendor, mergeDialog.items)}
+              >
+                Create a new order
+              </button>
+              <button className="btn-ghost flex-1" disabled={!!busyVendor} onClick={() => setMergeDialog(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {emailing && sale && (
         <SendInvoiceEmailModal
