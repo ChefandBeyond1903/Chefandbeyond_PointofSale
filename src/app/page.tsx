@@ -1665,7 +1665,10 @@ export default function RegisterPage() {
       </section>
 
       {/* Ticket */}
-      <section id="current-sale" className="flex min-h-0 min-w-0 flex-col gap-3">
+      <section
+        id="current-sale"
+        className="flex min-h-0 min-w-0 flex-col gap-3 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:self-start lg:overflow-y-auto"
+      >
         <ShiftWidget shift={shift} stats={shiftStats} onChanged={loadShift} />
 
         <div className="card flex min-h-0 flex-1 flex-col">
@@ -1952,7 +1955,7 @@ export default function RegisterPage() {
             )}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="max-h-[45dvh] min-h-0 flex-1 overflow-y-auto lg:max-h-none lg:min-h-32">
             {cart.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-zinc-400">
                 Tap a product to start a sale.
