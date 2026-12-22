@@ -11,6 +11,7 @@ type QuoteLike = {
   customerAddressSnapshot: string;
   customerLocationSnapshot: string;
   subtotalCents: number;
+  listSubtotalCents?: number;
   discountCents: number;
   taxCents: number;
   taxRateBps: number;
@@ -48,6 +49,7 @@ export function quoteAsEmailSale(q: QuoteLike): EmailSale {
     dueDate: null,
     note: q.note || null,
     subtotalCents: q.subtotalCents,
+    listSubtotalCents: q.listSubtotalCents,
     discountCents: q.discountCents,
     taxCents: q.taxCents,
     taxRateBps: q.taxRateBps,

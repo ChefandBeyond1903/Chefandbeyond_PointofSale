@@ -26,6 +26,8 @@ export type EmailSale = {
   taxRateBps: number;
   shippingCents: number;
   totalCents: number;
+  /** Total at list price, before discounts — drives the "You saved" line. */
+  listSubtotalCents?: number | null;
   amountPaidCents: number | null;
   paymentMethod: string;
   checkNumber: string | null;
@@ -104,21 +106,44 @@ export function buildInvoiceEmailHtml(opts: {
     `<tr><td style="padding:4px 0;color:${color};${bold ? "font-weight:700;font-size:15px;" : ""}">${label}</td>` +
     `<td style="padding:4px 0;text-align:right;color:${color};${bold ? "font-weight:700;font-size:15px;" : ""}">${value}</td></tr>`;
 
+  // Items as a proper table: Qty | Model # | Description | Unit price | Total.
+  const th = (label: string, align: "left" | "right" = "left") =>
+    `<th style="padding:8px 6px;text-align:${align};font-size:10.5px;letter-spacing:0.8px;text-transform:uppercase;color:#ffffff;background:${NAVY};font-weight:700;">${label}</th>`;
+  const td = (inner: string, align: "left" | "right" = "left", extra = "") =>
+    `<td style="padding:10px 6px;border-bottom:1px solid #eef0f3;vertical-align:top;text-align:${align};${extra}">${inner}</td>`;
   const itemRows = sale.items
     .map((it) => {
       const net = it.unitPriceCents * it.quantity - it.discountCents;
       const sub: string[] = [];
-      if (it.discountCents > 0) {
-        sub.push(`${formatMoney(it.unitPriceCents)} each — discounted − ${formatMoney(it.discountCents)}`);
-      }
+      if (it.discountCents > 0) sub.push(`Discount on this line: − ${formatMoney(it.discountCents)}`);
       if (it.serialNumber) sub.push(`S/N: ${esc(it.serialNumber)}`);
       return (
-        `<tr><td style="padding:10px 0;border-bottom:1px solid #eef0f3;">${it.quantity} × ${esc(it.nameSnapshot)}` +
-        (sub.length ? `<div style="font-size:12px;color:#8b93a1;margin-top:2px;">${sub.join("<br>")}</div>` : "") +
-        `</td><td style="padding:10px 0;border-bottom:1px solid #eef0f3;text-align:right;vertical-align:top;white-space:nowrap;font-weight:600;">${formatMoney(net)}</td></tr>`
+        `<tr>` +
+        td(String(it.quantity), "left", "white-space:nowrap;") +
+        td(it.skuSnapshot ? esc(it.skuSnapshot) : "—", "left", "font-weight:600;font-size:12px;word-break:break-word;") +
+        td(
+          esc(it.nameSnapshot) +
+            (sub.length ? `<div style="font-size:12px;color:#8b93a1;margin-top:2px;">${sub.join("<br>")}</div>` : ""),
+        ) +
+        td(formatMoney(it.unitPriceCents), "right", "white-space:nowrap;") +
+        td(formatMoney(net), "right", "white-space:nowrap;font-weight:600;") +
+        `</tr>`
       );
     })
     .join("");
+  const itemsTable =
+    `<table style="width:100%;border-collapse:collapse;font-size:13px;">` +
+    `<thead><tr>${th("Qty")}${th("Model #")}${th("Description")}${th("Unit price", "right")}${th("Total", "right")}</tr></thead>` +
+    `<tbody>${itemRows}</tbody></table>`;
+
+  // How much the customer saves versus list price (same figure as the printed copy).
+  const listSub = sale.listSubtotalCents || sale.subtotalCents;
+  const savedCents = listSub - (sale.subtotalCents - sale.discountCents);
+  const savedLine =
+    savedCents > 0
+      ? `<div style="margin-top:12px;padding:10px 14px;background:#eef7ec;border-radius:10px;text-align:center;color:${GREEN};font-weight:700;">` +
+        `${isQuote ? "You save" : "You saved"} ${formatMoney(savedCents)}${listSub > 0 ? ` (${Math.round((savedCents / listSub) * 100)}% off)` : ""}</div>`
+      : "";
 
   const sigLines = [
     company?.name || storeName,
@@ -167,7 +192,7 @@ ${message ? `<p style="margin:0 0 12px;white-space:pre-line;">${esc(message)}</p
 
 <div style="padding:8px 32px 8px;">
 <div style="font-size:11px;letter-spacing:1.5px;font-weight:700;color:#8b93a1;margin-bottom:4px;">SUMMARY</div>
-<table style="width:100%;border-collapse:collapse;">${itemRows}</table>
+${itemsTable}
 <table style="width:100%;border-collapse:collapse;margin-top:10px;">
 ${row("Subtotal", formatMoney(sale.subtotalCents))}
 ${sale.discountCents !== 0 ? row("Discount", `− ${formatMoney(sale.discountCents)}`) : ""}
@@ -177,6 +202,7 @@ ${row(isQuote ? "Estimated total" : "Total", formatMoney(sale.totalCents), true,
 ${sale.status === "INVOICED" && (sale.amountPaidCents ?? 0) > 0 ? row("Paid", `− ${formatMoney(sale.amountPaidCents ?? 0)}`) : ""}
 ${owing ? row("Balance due", formatMoney(balance), true, "#b91c1c") : ""}
 </table>
+${savedLine}
 </div>
 
 <div style="padding:20px 32px 8px;">

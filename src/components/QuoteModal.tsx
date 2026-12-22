@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/client";
+import { useLockBodyScroll } from "@/lib/phonePrint";
 import { formatMoney, formatBps } from "@/lib/money";
 import { InvoiceModal } from "@/components/InvoiceModal";
 import { QuoteReceiptModal } from "@/components/QuoteReceiptModal";
@@ -45,6 +46,7 @@ export function QuoteModal({
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [viewSaleId, setViewSaleId] = useState<string | null>(null);
+  useLockBodyScroll();
   const [printing, setPrinting] = useState(false);
   const [emailing, setEmailing] = useState(false);
 
@@ -353,11 +355,8 @@ export function QuoteModal({
     .map((p) => p.name);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
-      <div
-        className="card max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-zinc-50">
+      <div className="mx-auto min-h-full w-full max-w-5xl bg-white p-4 sm:p-8">
         {!detail || !quote ? (
           <p className="text-sm text-zinc-500">{err ?? "Loading quote…"}</p>
         ) : (
