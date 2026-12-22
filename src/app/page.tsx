@@ -757,12 +757,12 @@ export default function RegisterPage() {
         ? (allProducts ?? [])
         : favorites;
     const byCategory = source.filter((p) => !activeCategory || p.categoryId === activeCategory);
-    const inStock = activeCategory ? byCategory.filter(hasStockSomewhere) : byCategory;
-    // Search results: in-stock items first, keeping relevance order within
-    // each group (sort is stable).
-    return isSearching
-      ? [...inStock].sort((a, b) => Number(!hasStockSomewhere(a)) - Number(!hasStockSomewhere(b)))
-      : inStock;
+    // Out-of-stock items are still listed and sellable (stock may go negative);
+    // in-stock ones just come first, keeping relevance/name order within each
+    // group (sort is stable).
+    return isSearching || activeCategory
+      ? [...byCategory].sort((a, b) => Number(!hasStockSomewhere(a)) - Number(!hasStockSomewhere(b)))
+      : byCategory;
   }, [isSearching, searchHits, allProducts, favorites, activeCategory]);
 
   // Categories starred to show as icon tiles on the register's home view.
@@ -1579,12 +1579,11 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {/* A category is active — every in-stock item in it, across every
-           store, not just favorites. */}
+        {/* A category is active — every item in it (in stock first), not just favorites. */}
         {activeCategory && !isSearching && (
           <div className="mb-3 flex items-center justify-between text-sm">
             <span className="text-zinc-500">
-              In stock in{" "}
+              Showing{" "}
               <span className="font-medium text-zinc-800">
                 {categories.find((c) => c.id === activeCategory)?.name ?? ""}
               </span>
