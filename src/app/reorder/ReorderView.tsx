@@ -75,6 +75,25 @@ export function ReorderView({ userId }: { userId: string }) {
   const [dialog, setDialog] = useState<{ vendor: string; rows: Row[]; pos: OpenPo[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [openPos, setOpenPos] = useState<OpenPo[]>([]);
+
+  useEffect(() => {
+    // Open purchase orders — shown per vendor so you can see what an order stands at as you select items.
+    api<{ purchaseOrders: OpenPo[] }>("/api/purchase-orders?take=500")
+      .then((res) =>
+        // Only orders nothing has been received/billed on — adding lines to a
+        // partly received order would lose its received counts.
+        setOpenPos(
+          res.purchaseOrders.filter(
+            (po) =>
+              (po.status === "OPEN" || po.status === "SENT") &&
+              po._count.bills === 0 &&
+              po.items.every((i) => i.receivedQuantity === 0),
+          ),
+        ),
+      )
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     api<{ vendors: { name: string; freightMinimumCents: number }[] }>("/api/vendors")
@@ -145,6 +164,8 @@ export function ReorderView({ userId }: { userId: string }) {
   }
 
   const effectiveQty = (r: Row) => qtyOverride[r.id] ?? suggestedQty(r);
+  const posFor = (v: string) =>
+    v === NO_VENDOR ? [] : openPos.filter((po) => po.vendor.trim().toLowerCase() === v.trim().toLowerCase());
   const freightMin = (v: string) => freightByVendor.get(v.trim().toLowerCase()) ?? 0;
 
   function toggle(id: string) {
@@ -180,33 +201,14 @@ export function ReorderView({ userId }: { userId: string }) {
   }
 
   /** Start a PO from the selected items — asks first if an open order for this vendor exists. */
-  async function startPo(v: string, list: Row[]) {
+  function startPo(v: string, list: Row[]) {
     const chosen = list.filter((r) => selected.has(r.id));
     if (chosen.length === 0) return;
     setError(null);
-    if (v !== NO_VENDOR) {
-      setBusy(true);
-      try {
-        const res = await api<{ purchaseOrders: OpenPo[] }>(
-          `/api/purchase-orders?vendor=${encodeURIComponent(v)}&take=100`,
-        );
-        // Only orders nothing has been received/billed on — adding lines to a
-        // partly received order would lose its received counts.
-        const open = res.purchaseOrders.filter(
-          (po) =>
-            (po.status === "OPEN" || po.status === "SENT") &&
-            po._count.bills === 0 &&
-            po.items.every((i) => i.receivedQuantity === 0),
-        );
-        if (open.length > 0) {
-          setDialog({ vendor: v, rows: chosen, pos: open });
-          return;
-        }
-      } catch {
-        // Couldn't check — fall through to a new order rather than block.
-      } finally {
-        setBusy(false);
-      }
+    const open = posFor(v);
+    if (open.length > 0) {
+      setDialog({ vendor: v, rows: chosen, pos: open });
+      return;
     }
     createNewPo(v, chosen);
   }
@@ -382,6 +384,43 @@ export function ReorderView({ userId }: { userId: string }) {
                 </button>
               </div>
             </div>
+            {posFor(v).length > 0 && (
+              <div className="space-y-1 border-b border-zinc-100 bg-sky-50/50 px-4 py-2 text-sm">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-sky-800">Open purchase orders</div>
+                {posFor(v).map((po) => {
+                  const combined = po.subtotalCents + totalCents;
+                  return (
+                    <div key={po.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <a className="font-medium text-indigo-600 underline" href={`/purchase-orders/${po.id}`}>
+                        {po.poNumber}
+                      </a>
+                      <span className="tabular-nums">{formatMoney(po.subtotalCents)}</span>
+                      {sel.length > 0 && (
+                        <>
+                          <span className="tabular-nums text-zinc-500">
+                            + {formatMoney(totalCents)} = <span className="font-semibold text-zinc-800">{formatMoney(combined)}</span>
+                          </span>
+                          {min > 0 && (
+                            <span className={combined >= min ? "text-xs text-green-700" : "text-xs text-amber-700"}>
+                              {combined >= min
+                                ? "✓ free freight"
+                                : `${formatMoney(min - combined)} more for free freight`}
+                            </span>
+                          )}
+                          <button
+                            className="btn-secondary ml-auto text-xs"
+                            disabled={busy}
+                            onClick={() => addToPo(po, sel)}
+                          >
+                            Add selected to this order
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <div className={`overflow-x-auto ${collapsed.has(v) ? "hidden" : ""}`}>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
