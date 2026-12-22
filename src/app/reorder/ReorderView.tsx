@@ -1,5 +1,6 @@
 "use client";
 
+import { modelFromSku } from "@/lib/modelNumber";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/client";
@@ -141,8 +142,9 @@ export function ReorderView({ userId }: { userId: string }) {
     for (const r of rows) {
       const v = r.vendor.trim() || NO_VENDOR;
       if (vendor && v !== vendor) continue;
-      if (lowOnly && !isLow(r)) continue;
-      if (term && !`${r.name} ${r.sku}`.toLowerCase().includes(term)) continue;
+      // Searching looks through every product, not just the low ones.
+      if (lowOnly && !term && !isLow(r)) continue;
+      if (term && !`${r.name} ${r.sku} ${modelFromSku(r.sku)}`.toLowerCase().includes(term)) continue;
       m.set(v, [...(m.get(v) ?? []), r]);
     }
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
@@ -200,6 +202,10 @@ export function ReorderView({ userId }: { userId: string }) {
   const effectiveQty = (r: Row) => qtyOverride[r.id] ?? suggestedQty(r);
   const posFor = (v: string) =>
     v === NO_VENDOR ? [] : openPos.filter((po) => po.vendor.trim().toLowerCase() === v.trim().toLowerCase());
+  // Everything ticked for this vendor — including items a search or the
+  // low-stock filter is currently hiding — so totals never reset while you search.
+  const selectedFor = (v: string) =>
+    rows.filter((r) => (r.vendor.trim() || NO_VENDOR) === v && selected.has(r.id));
   const freightMin = (v: string) => freightByVendor.get(v.trim().toLowerCase()) ?? 0;
 
   function toggle(id: string) {
@@ -224,9 +230,9 @@ export function ReorderView({ userId }: { userId: string }) {
   function lineFor(r: Row) {
     return {
       productId: r.id,
-      productService: r.name,
+      productService: modelFromSku(r.sku),
       sku: r.sku,
-      description: "",
+      description: r.name,
       quantity: effectiveQty(r),
       rateCents: r.costCents,
       customerProject: "",
@@ -235,8 +241,8 @@ export function ReorderView({ userId }: { userId: string }) {
   }
 
   /** Start a PO from the selected items — asks first if an open order for this vendor exists. */
-  function startPo(v: string, list: Row[]) {
-    const chosen = list.filter((r) => selected.has(r.id));
+  function startPo(v: string) {
+    const chosen = selectedFor(v);
     if (chosen.length === 0) return;
     setError(null);
     const open = posFor(v);
@@ -332,7 +338,7 @@ export function ReorderView({ userId }: { userId: string }) {
         </select>
         <input
           className="input w-56"
-          placeholder="Search name or SKU"
+          placeholder="Search name, model or SKU"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -369,7 +375,7 @@ export function ReorderView({ userId }: { userId: string }) {
       {groups.map(([v, list]) => {
         const lowRows = list.filter(isLow);
         const lowN = lowRows.length;
-        const sel = list.filter((r) => selected.has(r.id));
+        const sel = selectedFor(v);
         const totalCents = sel.reduce((sum, r) => sum + effectiveQty(r) * r.costCents, 0);
         const min = freightMin(v);
         const allLowSelected = lowN > 0 && lowRows.every((r) => selected.has(r.id));
@@ -412,7 +418,7 @@ export function ReorderView({ userId }: { userId: string }) {
                 <button
                   className="btn-primary text-sm"
                   disabled={sel.length === 0 || busy}
-                  onClick={() => startPo(v, list)}
+                  onClick={() => startPo(v)}
                 >
                   {busy ? "Checking…" : `Create purchase order${sel.length ? ` (${sel.length})` : ""}`}
                 </button>
