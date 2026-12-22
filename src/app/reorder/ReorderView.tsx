@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
+import { SortTh } from "@/components/SortTh";
+import type { SortDir } from "@/lib/useSort";
 
 type Row = {
   id: string;
@@ -38,6 +40,8 @@ type OpenPo = {
   items: { quantity: number; receivedQuantity: number }[];
   _count: { items: number; bills: number };
 };
+
+type SortKey = "name" | "onHand" | "point" | "keep" | "onOrder" | "cost" | "order" | "total";
 
 const PO_DRAFT_KEY = "cbpos.poDraft";
 const NO_VENDOR = "(No vendor)";
@@ -74,6 +78,8 @@ export function ReorderView({ userId }: { userId: string }) {
   const [freightByVendor, setFreightByVendor] = useState<Map<string, number>>(new Map());
   const [dialog, setDialog] = useState<{ vendor: string; rows: Row[]; pos: OpenPo[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sortKey, setSortKey] = useState<SortKey | null>(null);
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [openPos, setOpenPos] = useState<OpenPo[]>([]);
 
@@ -152,6 +158,34 @@ export function ReorderView({ userId }: { userId: string }) {
       setRows(prev);
       setError(e instanceof ApiError ? e.message : "Could not save");
     }
+  }
+
+  function sortBy(k: SortKey) {
+    if (k === sortKey) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else {
+      setSortKey(k);
+      setSortDir("asc");
+    }
+  }
+  function sortRows(list: Row[]): Row[] {
+    if (!sortKey) return list;
+    const val = (r: Row): string | number => {
+      switch (sortKey) {
+        case "name": return r.name.toLowerCase();
+        case "onHand": return r.onHand;
+        case "point": return r.reorderPoint;
+        case "keep": return r.reorderQty;
+        case "onOrder": return r.onOrder;
+        case "cost": return r.costCents;
+        case "order": return effectiveQty(r);
+        case "total": return effectiveQty(r) * r.costCents;
+      }
+    };
+    const mul = sortDir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      const x = val(a), y = val(b);
+      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * mul;
+    });
   }
 
   function toggleCollapsed(v: string) {
@@ -426,18 +460,34 @@ export function ReorderView({ userId }: { userId: string }) {
                 <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
                   <tr>
                     <th className="w-8 px-4 py-2" />
-                    <th className="px-2 py-2">Product</th>
-                    <th className="px-2 py-2 text-right">On hand</th>
-                    <th className="px-2 py-2 text-right">Reorder point</th>
-                    <th className="px-2 py-2 text-right">Keep in stock</th>
-                    <th className="px-2 py-2 text-right">On order</th>
-                    <th className="px-2 py-2 text-right">Cost</th>
-                    <th className="px-2 py-2 text-right">Order</th>
-                    <th className="px-4 py-2 text-right">Line total</th>
+                    <SortTh sortKey="name" activeKey={sortKey} dir={sortDir} onSort={sortBy} align="left" className="px-2 py-2">
+                      Product
+                    </SortTh>
+                    <SortTh sortKey="onHand" activeKey={sortKey} dir={sortDir} onSort={sortBy} align="right" className="px-2 py-2 text-right">
+                      On hand
+                    </SortTh>
+                    <SortTh sortKey="point" activeKey={sortKey} dir={sortDir} onSort={sortBy} align="right" className="px-2 py-2 text-right">
+                      Reorder point
+                    </SortTh>
+                    <SortTh sortKey="keep" activeKey={sortKey} dir={sortDir} onSort={sortBy} align="right" className="px-2 py-2 text-right">
+                      Keep in stock
+                    </SortTh>
+                    <SortTh sortKey="onOrder" activeKey={sortKey} dir={sortDir} onSort={sortBy} align="right" className="px-2 py-2 text-right">
+                      On order
+                    </SortTh>
+                    <SortTh sortKey="cost" activeKey={sortKey} dir={sortDir} onSort={sortBy} align="right" className="px-2 py-2 text-right">
+                      Cost
+                    </SortTh>
+                    <SortTh sortKey="order" activeKey={sortKey} dir={sortDir} onSort={sortBy} align="right" className="px-2 py-2 text-right">
+                      Order
+                    </SortTh>
+                    <SortTh sortKey="total" activeKey={sortKey} dir={sortDir} onSort={sortBy} align="right" className="px-4 py-2 text-right">
+                      Line total
+                    </SortTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {list.map((r) => (
+                  {sortRows(list).map((r) => (
                     <tr key={r.id} className={`border-t border-zinc-100 ${isLow(r) ? "bg-amber-50/60" : ""}`}>
                       <td className="px-4 py-2">
                         <input
