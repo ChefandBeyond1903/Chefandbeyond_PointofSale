@@ -36,7 +36,7 @@ export type PdfPurchaseOrder = {
   dropShip: boolean;
 };
 
-const RED = rgb(179 / 255, 27 / 255, 27 / 255);
+const RED = rgb(61 / 255, 139 / 255, 47 / 255); // logo green (name kept from the old red design)
 const INK = rgb(31 / 255, 38 / 255, 43 / 255);
 const GRAY = rgb(115 / 255, 125 / 255, 133 / 255);
 const BORDER = rgb(209 / 255, 214 / 255, 217 / 255);

@@ -205,7 +205,7 @@ export function FullInvoice({
   const isQuote = !!quote;
   const sale = (quote ?? saleProp) as Sale;
   const { bill, ship } = invoiceParties(sale);
-  const red = "bg-[#e31b24] text-white";
+  const red = "bg-[#3d8b2f] text-white";
   const cols = "grid-cols-[minmax(0,5rem)_minmax(0,1fr)_2rem_4rem_4.75rem] sm:grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_2.5rem_5rem_6rem]";
   const created = new Date(sale.createdAt).toLocaleDateString("en-US", { timeZone: "America/Chicago" });
   const owing = !isQuote && sale.status === "INVOICED" && (sale.amountPaidCents ?? 0) < sale.totalCents;
@@ -264,7 +264,7 @@ export function FullInvoice({
           {sale.customerTaxExemptSnapshot ? <div className="text-zinc-500">Tax-exempt sale</div> : null}
         </div>
       </div>
-      <div className="mt-3 h-1 bg-[#e31b24] sm:w-[calc(100%-14.5rem)]" />
+      <div className="mt-3 h-1 bg-[#3d8b2f] sm:w-[calc(100%-14.5rem)]" />
       {sale.note ? <p className="mt-2 whitespace-pre-line text-zinc-600">{sale.note}</p> : null}
 
       <div className="mt-5">
@@ -349,7 +349,7 @@ export function FullInvoice({
           </p>
         </div>
       )}
-      <p className="mt-4 font-bold text-[#e31b24]">{isQuote ? "Thank you for your interest!" : "Thank you for your business!"}</p>
+      <p className="mt-4 font-bold text-[#3d8b2f]">{isQuote ? "Thank you for your interest!" : "Thank you for your business!"}</p>
     </div>
   );
 }

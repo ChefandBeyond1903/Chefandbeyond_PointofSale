@@ -12,7 +12,7 @@ import {
 } from "@/lib/invoiceEmail";
 import { modelFromSku } from "@/lib/modelNumber";
 
-const RED = rgb(0.886, 0.106, 0.141);
+const RED = rgb(61 / 255, 139 / 255, 47 / 255); // logo green (name kept from the old red design)
 const GREEN = rgb(0.239, 0.545, 0.184);
 const WHITE = rgb(1, 1, 1);
 const GRAY = rgb(0.42, 0.45, 0.5);
