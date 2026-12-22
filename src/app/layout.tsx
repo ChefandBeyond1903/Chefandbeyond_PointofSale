@@ -4,6 +4,7 @@ import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
 import { Nav } from "@/components/Nav";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { EscapeToClose } from "@/components/EscapeToClose";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col overflow-x-clip">
         <PullToRefresh />
+        <EscapeToClose />
         {user && <Nav user={user} />}
         <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col">{children}</main>
       </body>

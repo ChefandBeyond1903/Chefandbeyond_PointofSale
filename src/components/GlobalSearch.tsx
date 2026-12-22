@@ -119,6 +119,7 @@ export function GlobalSearch({ className = "" }: { className?: string }) {
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
+            e.preventDefault(); // handled here — don't also close a popup
             setOpen(false);
             inputRef.current?.blur();
           } else if (e.key === "Enter" && hasResults) {
