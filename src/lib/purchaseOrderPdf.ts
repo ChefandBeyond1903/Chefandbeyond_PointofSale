@@ -1,3 +1,4 @@
+import { modelFromSku } from "@/lib/modelNumber";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { formatMoney } from "@/lib/money";
 import { LOGO_PNG_BASE64, LOGO_ASPECT } from "@/lib/logoPng";
@@ -170,7 +171,7 @@ export async function buildPurchaseOrderPdf(po: PdfPurchaseOrder, company: Email
   const qtyC = 413.5;
   const drawHead = (headTop: number) => {
     rect(L, headTop, R - L, 17, { fill: RED });
-    text("ACTIVITY", 52, headTop + 12, 8, bold, WHITE);
+    text("MODEL #", 52, headTop + 12, 8, bold, WHITE);
     text("DESCRIPTION", colDesc, headTop + 12, 8, bold, WHITE);
     text("QTY", 400, headTop + 12, 8, bold, WHITE);
     text("RATE", 469, headTop + 12, 8, bold, WHITE);
@@ -180,23 +181,26 @@ export async function buildPurchaseOrderPdf(po: PdfPurchaseOrder, company: Email
   drawHead(headTop);
   let baseline = headTop + 17 + 17;
   for (const it of po.items) {
-    const descLines = [
-      ...wrap(it.nameSnapshot, bold, 8.5, 235).map((w) => ({ w, f: bold })),
-      ...(it.description ? wrap(it.description, font, 8, 235).map((w) => ({ w, f: font })) : []),
-    ];
-    const rowH = Math.max(descLines.length, 1) * 11 + 6;
+    // Model # from the SKU (or the line's own text when it has no SKU); the
+    // description is the line's description, falling back to the product name
+    // on older lines that stored the name where the model now goes.
+    const model = it.skuSnapshot ? modelFromSku(it.skuSnapshot) : it.nameSnapshot;
+    const desc = it.description || (it.nameSnapshot !== model ? it.nameSnapshot : "");
+    const modelLines = wrap(model, bold, 8.5, 92);
+    const descLines = wrap(desc, font, 8.5, 235).map((w) => ({ w, f: font }));
+    const rowH = Math.max(descLines.length, modelLines.length, 1) * 11 + 6;
     if (baseline + rowH > H - 90) {
       newPage();
       headTop = 46;
       drawHead(headTop);
       baseline = headTop + 17 + 17;
     }
-    if (it.skuSnapshot) text(it.skuSnapshot, 52, baseline, 8, font, GRAY);
-    descLines.forEach((l, i) => text(l.w, colDesc, baseline + i * 11, l.f === bold ? 8.5 : 8, l.f, l.f === bold ? INK : GRAY));
+    modelLines.forEach((w, i) => text(w, 52, baseline + i * 11, 8.5, bold, INK));
+    descLines.forEach((l, i) => text(l.w, colDesc, baseline + i * 11, 8.5, l.f, INK));
     textCenter(String(it.quantity), qtyC, baseline, 9);
     textRight(formatMoney(it.unitCostCents), rateR, baseline, 9);
     textRight(formatMoney(it.lineCostCents), amtR, baseline, 9, bold);
-    const last = baseline + (descLines.length - 1) * 11;
+    const last = baseline + (Math.max(descLines.length, modelLines.length, 1) - 1) * 11;
     hline(L, R, last + 11, BORDER, 0.5);
     baseline = last + 11 + 17;
   }
