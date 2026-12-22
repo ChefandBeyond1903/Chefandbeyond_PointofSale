@@ -104,12 +104,25 @@ export function InventoryView() {
     <div className="w-full flex-1 p-4">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">Inventory</h1>
-        <input
-          className="input max-w-xs"
-          placeholder="Search model #…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+        <div className="relative w-full max-w-xs">
+          <input
+            className="input w-full pr-9"
+            placeholder="Search model #…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {q && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              title="Clear search"
+              onClick={() => setQ("")}
+              className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-lg leading-none text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+            >
+              ×
+            </button>
+          )}
+        </div>
         <label className="flex items-center gap-1.5 text-sm text-zinc-500">
           <input
             type="checkbox"
