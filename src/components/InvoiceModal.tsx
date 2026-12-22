@@ -155,7 +155,7 @@ export function InvoiceModal({
   const [itemsTouched, setItemsTouched] = useState(false);
   const [itemMenuIdx, setItemMenuIdx] = useState<number | null>(null);
 
-  function openEdit() {
+  function openEdit(withBlank = false) {
     if (!detail) return;
     const s = detail.sale;
     setEdit({
@@ -182,8 +182,17 @@ export function InvoiceModal({
         serialNumber: it.serialNumber ?? "",
       })),
     );
-    setItemsTouched(false);
-    setItemMenuIdx(null);
+    if (withBlank) {
+      setEditItems((cur) => [
+        ...cur,
+        { productId: "", name: "", sku: "", quantity: 1, unitPriceCents: 0, discountCents: 0, serialNumber: "" },
+      ]);
+      setItemsTouched(true);
+      setItemMenuIdx(s.items.length);
+    } else {
+      setItemsTouched(false);
+      setItemMenuIdx(null);
+    }
     if (isAdmin && stores.length === 0) {
       api<{ stores: { id: string; name: string }[] }>("/api/stores")
         .then((r) => setStores(r.stores))
@@ -762,9 +771,14 @@ export function InvoiceModal({
               </div>
               <div className="flex items-center gap-2">
                 {canManage && (
-                  <button onClick={openEdit} className="btn-ghost px-3 py-1 text-sm">
-                    Edit
-                  </button>
+                  <>
+                    <button onClick={() => openEdit(true)} className="btn-secondary px-3 py-1 text-sm">
+                      + Add items
+                    </button>
+                    <button onClick={() => openEdit()} className="btn-ghost px-3 py-1 text-sm">
+                      Edit
+                    </button>
+                  </>
                 )}
                 <button
                   onClick={() => setPrinting(true)}

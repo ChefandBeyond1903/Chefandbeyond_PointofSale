@@ -124,7 +124,7 @@ export function QuoteModal({
     }
   }
 
-  function openEdit() {
+  function openEdit(withBlank = false) {
     if (!detail) return;
     const q = detail.quote;
     setEditNote(q.note ?? "");
@@ -138,8 +138,17 @@ export function QuoteModal({
         discountCents: it.discountCents,
       })),
     );
-    setItemsTouched(false);
-    setItemMenuIdx(null);
+    if (withBlank) {
+      setEditItems((cur) => [
+        ...cur,
+        { productId: "", name: "", sku: "", quantity: 1, unitPriceCents: 0, discountCents: 0 },
+      ]);
+      setItemsTouched(true);
+      setItemMenuIdx(q.items.length);
+    } else {
+      setItemsTouched(false);
+      setItemMenuIdx(null);
+    }
     if (products.length === 0) {
       api<{ products: ProductLite[] }>("/api/products?take=5000")
         .then((r) => setProducts(r.products))
@@ -398,9 +407,14 @@ export function QuoteModal({
               </div>
               <div className="flex items-center gap-2">
                 {canManage && quote.status !== "CONVERTED" && (
-                  <button onClick={openEdit} className="btn-ghost px-3 py-1 text-sm">
-                    Edit
-                  </button>
+                  <>
+                    <button onClick={() => openEdit(true)} className="btn-secondary px-3 py-1 text-sm">
+                      + Add items
+                    </button>
+                    <button onClick={() => openEdit()} className="btn-ghost px-3 py-1 text-sm">
+                      Edit
+                    </button>
+                  </>
                 )}
                 <button
                   onClick={() => setPrinting(true)}
