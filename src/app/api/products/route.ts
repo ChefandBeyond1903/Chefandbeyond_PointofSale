@@ -41,6 +41,7 @@ export async function GET(req: NextRequest) {
             { name: { contains: term, mode: "insensitive" } },
             { description: { contains: term, mode: "insensitive" } },
             { sku: { contains: term, mode: "insensitive" } },
+            { modelNumber: { contains: term, mode: "insensitive" } },
             { barcode: { contains: term, mode: "insensitive" } },
           ],
         }));

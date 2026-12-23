@@ -45,6 +45,7 @@ export async function GET(req: NextRequest) {
                   OR: [
                     { name: { contains: term, mode: "insensitive" as const } },
                     { sku: { contains: term, mode: "insensitive" as const } },
+                    { modelNumber: { contains: term, mode: "insensitive" as const } },
                     { barcode: { contains: term, mode: "insensitive" as const } },
                     { vendor: { contains: term, mode: "insensitive" as const } },
                   ],

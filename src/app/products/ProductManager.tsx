@@ -234,7 +234,7 @@ export function ProductManager({
     const s = q.trim();
     const list = s
       ? products.filter((p) =>
-          matchesSearch(s, [p.name, p.description, p.sku, p.vendor, p.barcode]),
+          matchesSearch(s, [p.name, p.description, p.sku, p.modelNumber, p.vendor, p.barcode]),
         )
       : products;
     // In-stock first, then name. (Out-of-stock = tracked with stock <= 0.)

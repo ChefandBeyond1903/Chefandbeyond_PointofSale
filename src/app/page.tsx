@@ -742,7 +742,7 @@ export default function RegisterPage() {
     // allProducts never carries description (kept lean for the register) —
     // search covers name/SKU/barcode, which is what a model-number or name
     // lookup needs.
-    setSearchHits(allProducts.filter((p) => matchesSearch(q, [p.name, p.sku, p.barcode])));
+    setSearchHits(allProducts.filter((p) => matchesSearch(q, [p.name, p.sku, p.modelNumber, p.barcode])));
     setSearching(false);
   }, [query, allProducts, loadAllProducts]);
 
