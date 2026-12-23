@@ -69,7 +69,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const fmtDate = (d: string | Date) =>
   new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export function ConsignmentView({ canManage, storeId }: { canManage: boolean; storeId?: string }) {
+export function ConsignmentView({ canManage, isAdmin = false, storeId }: { canManage: boolean; isAdmin?: boolean; storeId?: string }) {
   const [tab, setTab] = useState<"agreements" | "consignors">("agreements");
   const [q, setQ] = useState("");
   const [agreements, setAgreements] = useState<AgreementRow[]>([]);
@@ -264,7 +264,12 @@ export function ConsignmentView({ canManage, storeId }: { canManage: boolean; st
         <DetailModal
           d={detail}
           canManage={canManage}
+          isAdmin={isAdmin}
           onClose={() => setDetail(null)}
+          onDeleted={async () => {
+            setDetail(null);
+            await load();
+          }}
           onChanged={async () => {
             await load();
             openAgreement(detail.id);
@@ -558,12 +563,16 @@ function AgreementForm({
 function DetailModal({
   d,
   canManage,
+  isAdmin,
   onClose,
+  onDeleted,
   onChanged,
 }: {
   d: Detail;
   canManage: boolean;
+  isAdmin: boolean;
   onClose: () => void;
+  onDeleted: () => void;
   onChanged: () => void;
 }) {
   const [err, setErr] = useState<string | null>(null);
@@ -601,6 +610,21 @@ function DetailModal({
       onChanged();
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "Could not remove it");
+    }
+  }
+  async function deleteAgreement() {
+    const sold = d.items.some((i) => i.qtySold > 0);
+    const msg =
+      `Delete agreement CON-${d.number} for ${d.consignor.name}?\n\n` +
+      `This removes the agreement and its payment records. Pieces that were never sold are removed from the register; ` +
+      `pieces that were sold are archived so past sales stay intact.` +
+      (sold ? `\n\nWARNING: some of these pieces have already sold.` : "");
+    if (!confirm(msg)) return;
+    try {
+      await api(`/api/consignments/${d.id}`, { method: "DELETE" });
+      onDeleted();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Could not delete the agreement");
     }
   }
   async function applyReduction(itemId: string) {
@@ -777,6 +801,11 @@ function DetailModal({
               onClick={() => patch({ status: d.status === "ACTIVE" ? "CLOSED" : "ACTIVE" })}
             >
               {d.status === "ACTIVE" ? "Mark agreement closed" : "Reopen agreement"}
+            </button>
+          )}
+          {isAdmin && (
+            <button className="ml-4 mt-3 text-sm text-red-600 underline" onClick={deleteAgreement}>
+              Delete agreement
             </button>
           )}
         </div>

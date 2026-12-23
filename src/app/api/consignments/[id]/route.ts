@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { requireScopedRole, requireScopedUser, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
 import { consignorShareCents, PAYOUT_DELAY_DAYS, suggestedReductionPct, needsConsignorDecision } from "@/lib/consignment";
@@ -111,6 +112,39 @@ export async function PUT(req: NextRequest, { params }: Params) {
       }
     }
     return ok({ agreement: a });
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+}
+
+// Admin only. Removes the agreement, its payment records and item rows. Each
+// piece's register product is deleted too (with its stock) — unless it was ever
+// sold, quoted or ordered, in which case it is archived so history stays intact.
+export async function DELETE(_req: NextRequest, { params }: Params) {
+  try {
+    await requireRole("ADMIN");
+    const { id } = await params;
+    const a = await prisma.consignmentAgreement.findUnique({ where: { id }, include: { items: true } });
+    if (!a) throw new HttpError(404, "Agreement not found");
+    const productIds = a.items.map((i) => i.productId).filter((x): x is string => !!x);
+    let deleted = 0;
+    let archived = 0;
+    await prisma.consignmentAgreement.delete({ where: { id } });
+    for (const pid of productIds) {
+      const used =
+        (await prisma.saleItem.count({ where: { productId: pid } })) +
+        (await prisma.quoteItem.count({ where: { productId: pid } })) +
+        (await prisma.purchaseOrderItem.count({ where: { productId: pid } })) +
+        (await prisma.billItem.count({ where: { productId: pid } }));
+      if (used > 0) {
+        await prisma.product.update({ where: { id: pid }, data: { active: false } });
+        archived++;
+      } else {
+        await prisma.product.delete({ where: { id: pid } });
+        deleted++;
+      }
+    }
+    return ok({ deleted, archived });
   } catch (err) {
     return toErrorResponse(err);
   }
