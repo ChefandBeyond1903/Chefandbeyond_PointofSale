@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
 import { requireScopedRole, requireScopedUser, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
-import { consignorShareCents, PAYOUT_DELAY_DAYS } from "@/lib/consignment";
+import { consignorShareCents, PAYOUT_DELAY_DAYS, suggestedReductionPct, needsConsignorDecision } from "@/lib/consignment";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -15,7 +15,12 @@ export async function GET(_req: NextRequest, { params }: Params) {
     const { id } = await params;
     const a = await prisma.consignmentAgreement.findUnique({
       where: { id },
-      include: { consignor: true, items: { orderBy: { id: "asc" } }, createdBy: { select: { name: true } } },
+      include: {
+        consignor: true,
+        items: { orderBy: { id: "asc" }, include: { product: { select: { priceCents: true } } } },
+        payouts: { orderBy: { paidAt: "desc" } },
+        createdBy: { select: { name: true } },
+      },
     });
     const scoped = scopeStoreId(actor);
     if (!a || (scoped && a.storeId !== scoped)) throw new HttpError(404, "Agreement not found");
@@ -53,18 +58,31 @@ export async function GET(_req: NextRequest, { params }: Params) {
         return !d || when > d ? when : d;
       }, null);
       const payAfter = lastSold ? new Date(lastSold.getTime() + PAYOUT_DELAY_DAYS * 86_400_000) : null;
+      const daysListed = Math.floor((Date.now() - a.agreementDate.getTime()) / 86_400_000);
+      const stockNow = it.productId ? (onHand.get(it.productId) ?? 0) : 0;
+      const pct = stockNow > 0 ? suggestedReductionPct(daysListed) : 0;
+      const suggestedPriceCents = Math.round((it.priceCents * (100 - pct)) / 100);
+      const currentPriceCents = it.product?.priceCents ?? it.priceCents;
       return {
         ...it,
+        product: undefined,
+        currentPriceCents,
+        suggestedPct: pct,
+        suggestedPriceCents,
+        // A reduction is due when the suggested price is below what's on the register.
+        reductionDue: pct > 0 && currentPriceCents > suggestedPriceCents,
+        needsDecision: stockNow > 0 && needsConsignorDecision(daysListed),
         qtySold,
         saleCents,
         payoutCents,
         payAfter,
         onHand: it.productId ? (onHand.get(it.productId) ?? 0) : 0,
-        daysListed: Math.floor((Date.now() - a.agreementDate.getTime()) / 86_400_000),
+        daysListed,
         shareAtAskCents: consignorShareCents(it.priceCents, a.commissionBps),
       };
     });
-    return ok({ agreement: { ...a, items } });
+    const paidCents = a.payouts.reduce((n, p) => n + p.amountCents, 0);
+    return ok({ agreement: { ...a, items, paidCents } });
   } catch (err) {
     return toErrorResponse(err);
   }

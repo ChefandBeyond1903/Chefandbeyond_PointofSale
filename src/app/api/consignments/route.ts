@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
 import { requireScopedRole, requireScopedUser, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
-import { CONSIGNMENT_CATEGORY, consignorShareCents } from "@/lib/consignment";
+import { CONSIGNMENT_CATEGORY, consignorShareCents, suggestedReductionPct, needsConsignorDecision } from "@/lib/consignment";
 
 const createSchema = z.object({
   consignorId: z.string().min(1, "Pick a consignor"),
@@ -33,10 +33,33 @@ export async function GET() {
       orderBy: { number: "desc" },
       include: {
         consignor: { select: { id: true, name: true } },
-        items: { select: { quantity: true, priceCents: true } },
+        items: { select: { quantity: true, priceCents: true, productId: true, product: { select: { priceCents: true } } } },
+        payouts: { select: { amountCents: true } },
       },
     });
-    return ok({ agreements });
+    const ids = agreements.flatMap((a) => a.items.map((i) => i.productId)).filter((x): x is string => !!x);
+    const stock = ids.length
+      ? await prisma.storeInventory.groupBy({ by: ["productId"], where: { productId: { in: ids } }, _sum: { quantity: true } })
+      : [];
+    const onHand = new Map(stock.map((s) => [s.productId, s._sum.quantity ?? 0]));
+    const out = agreements.map((a) => {
+      const days = Math.floor((Date.now() - a.agreementDate.getTime()) / 86_400_000);
+      const pct = suggestedReductionPct(days);
+      // Pieces still in stock that need a price cut, or a decision from the consignor.
+      const actionCount = a.items.filter((i) => {
+        if (!i.productId || (onHand.get(i.productId) ?? 0) <= 0) return false;
+        const due = pct > 0 && (i.product?.priceCents ?? i.priceCents) > Math.round((i.priceCents * (100 - pct)) / 100);
+        return due || needsConsignorDecision(days);
+      }).length;
+      return {
+        ...a,
+        items: a.items.map((i) => ({ quantity: i.quantity, priceCents: i.priceCents })),
+        payouts: undefined,
+        paidCents: a.payouts.reduce((n, p) => n + p.amountCents, 0),
+        actionCount,
+      };
+    });
+    return ok({ agreements: out });
   } catch (err) {
     return toErrorResponse(err);
   }

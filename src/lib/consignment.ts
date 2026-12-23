@@ -22,3 +22,17 @@ export function consignorShareCents(priceCents: number, commissionBps: number): 
 
 /** Warranty (30 days) + payout window (7 days) after a sale. */
 export const PAYOUT_DELAY_DAYS = 37;
+
+/**
+ * Price reduction due for an item that has sat unsold for `days`: nothing for the
+ * first 2 months, then 2% more each month, capped at 10% (month 2 → 2% … month 6 → 10%).
+ */
+export function suggestedReductionPct(days: number): number {
+  const months = Math.floor(days / 30);
+  return Math.min(10, Math.max(0, (months - 1) * 2));
+}
+
+/** Once the full 10% is reached and another month passes, the consignor must decide. */
+export function needsConsignorDecision(days: number): boolean {
+  return days >= 210;
+}

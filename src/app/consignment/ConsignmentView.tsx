@@ -27,6 +27,7 @@ type AgreementRow = {
   commissionBps: number;
   consignor: { id: string; name: string };
   items: { quantity: number; priceCents: number }[];
+  actionCount?: number;
 };
 type DetailItem = {
   id: string;
@@ -39,7 +40,14 @@ type DetailItem = {
   saleCents: number;
   payoutCents: number;
   payAfter: string | null;
+  currentPriceCents: number;
+  suggestedPct: number;
+  suggestedPriceCents: number;
+  reductionDue: boolean;
+  needsDecision: boolean;
+  daysListed: number;
 };
+type Payout = { id: string; amountCents: number; paidAt: string; method: string; note: string };
 type Detail = {
   id: string;
   number: number;
@@ -49,6 +57,8 @@ type Detail = {
   notes: string;
   consignor: Consignor;
   items: DetailItem[];
+  payouts: Payout[];
+  paidCents: number;
 };
 type Line = { modelNumber: string; description: string; quantity: number; priceCents: number };
 type Store = { id: string; name: string };
@@ -174,6 +184,11 @@ export function ConsignmentView({ canManage, storeId }: { canManage: boolean; st
                     </td>
                     <td className="px-4 py-2.5 text-right">{formatBps(a.commissionBps)}</td>
                     <td className="px-4 py-2.5">
+                      {!!a.actionCount && a.status === "ACTIVE" && (
+                        <span className="mr-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
+                          {a.actionCount} need attention
+                        </span>
+                      )}
                       <span
                         className={`rounded-full px-2 py-0.5 text-xs ${a.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" : "bg-zinc-200 text-zinc-600"}`}
                       >
@@ -553,7 +568,49 @@ function DetailModal({
 }) {
   const [err, setErr] = useState<string | null>(null);
   const [commission, setCommission] = useState(d.commissionBps / 100);
-  const owed = d.items.reduce((n, i) => n + i.payoutCents, 0);
+  const earned = d.items.reduce((n, i) => n + i.payoutCents, 0);
+  const owed = earned - d.paidCents;
+  const [payAmt, setPayAmt] = useState(0);
+  const [payMethod, setPayMethod] = useState("");
+  const [payNote, setPayNote] = useState("");
+  const [paying, setPaying] = useState(false);
+
+  async function recordPayout() {
+    const amountCents = payAmt || Math.max(0, owed);
+    if (amountCents <= 0) return setErr("Enter the amount you paid");
+    setPaying(true);
+    try {
+      await api(`/api/consignments/${d.id}/payouts`, {
+        method: "POST",
+        body: JSON.stringify({ amountCents, method: payMethod, note: payNote }),
+      });
+      setPayAmt(0);
+      setPayMethod("");
+      setPayNote("");
+      onChanged();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Could not record the payment");
+    } finally {
+      setPaying(false);
+    }
+  }
+  async function deletePayout(id: string) {
+    if (!confirm("Remove this payment record?")) return;
+    try {
+      await api(`/api/consignments/${d.id}/payouts?payoutId=${id}`, { method: "DELETE" });
+      onChanged();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Could not remove it");
+    }
+  }
+  async function applyReduction(itemId: string) {
+    try {
+      await api(`/api/consignments/${d.id}/reduce`, { method: "POST", body: JSON.stringify({ itemId }) });
+      onChanged();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Could not reduce the price");
+    }
+  }
   const soldTotal = d.items.reduce((n, i) => n + i.saleCents, 0);
 
   async function patch(body: object) {
@@ -582,13 +639,17 @@ function DetailModal({
         </div>
         {err && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
 
-        <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-3">
+        <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-4">
           <div>
             <div className="text-xs uppercase text-zinc-500">Sold so far</div>
             <div className="text-lg font-semibold">{formatMoney(soldTotal)}</div>
           </div>
           <div>
-            <div className="text-xs uppercase text-zinc-500">Owed to consignor</div>
+            <div className="text-xs uppercase text-zinc-500">Paid to consignor</div>
+            <div className="text-lg font-semibold">{formatMoney(d.paidCents)}</div>
+          </div>
+          <div>
+            <div className="text-xs uppercase text-zinc-500">Balance owed</div>
             <div className="text-lg font-semibold text-emerald-700">{formatMoney(owed)}</div>
           </div>
           <div>
@@ -621,6 +682,7 @@ function DetailModal({
                 <th className="px-3 py-2 text-right">On hand</th>
                 <th className="px-3 py-2 text-right">Owed</th>
                 <th className="px-3 py-2">Pay on/after</th>
+                <th className="px-3 py-2">Price</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -635,10 +697,71 @@ function DetailModal({
                   <td className="px-3 py-2 text-right">{i.onHand}</td>
                   <td className="px-3 py-2 text-right">{i.payoutCents ? formatMoney(i.payoutCents) : "—"}</td>
                   <td className="px-3 py-2 text-zinc-500">{i.payAfter ? fmtDate(i.payAfter) : "—"}</td>
+                  <td className="px-3 py-2">
+                    {i.needsDecision ? (
+                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">
+                        Call consignor: take back or reduce more
+                      </span>
+                    ) : i.reductionDue ? (
+                      <div className="flex items-center gap-2 whitespace-nowrap">
+                        <span className="text-xs text-amber-700">
+                          {i.suggestedPct}% off → {formatMoney(i.suggestedPriceCents)}
+                        </span>
+                        {canManage && (
+                          <button className="btn-secondary !px-2 !py-0.5 text-xs" onClick={() => applyReduction(i.id)}>
+                            Apply
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-zinc-500">{formatMoney(i.currentPriceCents)}</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div className="card mb-4 p-4">
+          <b className="mb-2 block text-sm">Payments to consignor</b>
+          {d.payouts.length === 0 ? (
+            <p className="text-sm text-zinc-500">Nothing paid yet.</p>
+          ) : (
+            <ul className="mb-3 divide-y divide-zinc-100 text-sm">
+              {d.payouts.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 py-1.5">
+                  <span className="w-28 text-zinc-500">{fmtDate(p.paidAt)}</span>
+                  <b>{formatMoney(p.amountCents)}</b>
+                  <span className="text-zinc-500">{[p.method, p.note].filter(Boolean).join(" · ")}</span>
+                  {canManage && (
+                    <button onClick={() => deletePayout(p.id)} className="ml-auto text-xs text-zinc-400 hover:text-red-600">
+                      Remove
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canManage && (
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="w-32">
+                <label className="label">Amount</label>
+                <MoneyInput cents={payAmt} onCentsChange={setPayAmt} placeholder={owed > 0 ? (owed / 100).toFixed(2) : "0.00"} />
+              </div>
+              <div className="w-32">
+                <label className="label">Method</label>
+                <input className="input" placeholder="Check, Zelle…" value={payMethod} onChange={(e) => setPayMethod(e.target.value)} />
+              </div>
+              <div className="min-w-40 flex-1">
+                <label className="label">Note</label>
+                <input className="input" value={payNote} onChange={(e) => setPayNote(e.target.value)} />
+              </div>
+              <button className="btn-primary" disabled={paying} onClick={recordPayout}>
+                Record payment
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="card p-4 text-xs text-zinc-600">

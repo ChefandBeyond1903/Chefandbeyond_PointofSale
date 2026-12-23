@@ -1222,7 +1222,8 @@ model ConsignmentAgreement {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  items ConsignmentItem[]
+  items   ConsignmentItem[]
+  payouts ConsignmentPayout[]
 
   @@index([consignorId])
   @@index([storeId])
@@ -1240,6 +1241,20 @@ model ConsignmentItem {
   // The register product created for this piece.
   productId   String?              @unique
   product     Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([agreementId])
+}
+
+/// A payment we made to the consignor against an agreement.
+model ConsignmentPayout {
+  id          String   @id @default(cuid())
+  agreementId String
+  agreement   ConsignmentAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  amountCents Int
+  paidAt      DateTime @default(now())
+  method      String   @default("")
+  note        String   @default("")
+  createdAt   DateTime @default(now())
 
   @@index([agreementId])
 }
