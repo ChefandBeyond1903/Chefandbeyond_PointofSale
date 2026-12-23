@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
 import { requireScopedRole, requireScopedUser, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
-import { CONSIGNMENT_CATEGORY, consignorShareCents, suggestedReductionPct, needsConsignorDecision } from "@/lib/consignment";
+import { CONSIGNMENT_CATEGORY, CONSIGNMENT_VENDOR, consignorShareCents, suggestedReductionPct, needsConsignorDecision } from "@/lib/consignment";
 
 const createSchema = z.object({
   consignorId: z.string().min(1, "Pick a consignor"),
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
               priceCents: it.priceCents,
               // Cost = what we owe the consignor if it sells at the asking price.
               costCents: consignorShareCents(it.priceCents, f.commissionBps),
-              vendor: "Consignment",
+              vendor: CONSIGNMENT_VENDOR,
               categoryId: category.id,
               trackStock: true,
             },

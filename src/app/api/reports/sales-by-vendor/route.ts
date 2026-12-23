@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireScopedRole, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
+import { CONSIGNMENT_VENDOR } from "@/lib/consignment";
 import { effectiveGroup, rebateBpsFor, type BuyingGroup } from "@/lib/buyingGroup";
 
 // Sold quantity and cost, grouped by vendor. Normally the vendor snapshotted
@@ -94,6 +95,8 @@ export async function GET(req: NextRequest) {
     >();
     for (const s of sales) {
       for (const it of s.items) {
+        // Consignment pieces are reported on the Consignment tab, not as a vendor.
+        if (it.product.vendor === CONSIGNMENT_VENDOR) continue;
         // The product's CURRENT vendor wins, so renaming a vendor (or re-pointing a
         // product at a new vendor entry) carries its past sales — and their
         // rebate — to the new name. The snapshot is only a fallback.

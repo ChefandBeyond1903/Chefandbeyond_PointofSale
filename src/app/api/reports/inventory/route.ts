@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireScopedRole, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
+import { CONSIGNMENT_VENDOR } from "@/lib/consignment";
 
 // Inventory valuation: current on-hand stock grouped by vendor, valued at the
 // product's unit cost (and, for reference, its selling price). A manager sees
@@ -20,7 +21,8 @@ export async function GET(req: NextRequest) {
       prisma.storeInventory.findMany({
         where: {
           ...(storeId ? { storeId } : {}),
-          product: { trackStock: true },
+          // Consigned pieces belong to the consignor, not our inventory value.
+          product: { trackStock: true, vendor: { not: CONSIGNMENT_VENDOR } },
         },
         select: {
           productId: true,

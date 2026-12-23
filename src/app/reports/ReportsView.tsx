@@ -10,6 +10,7 @@ import { PnlPrintModal } from "@/components/PnlPrintModal";
 import { SalesByVendorReport } from "./SalesByVendorReport";
 import { PurchasesByVendorReport } from "./PurchasesByVendorReport";
 import { TaxByStateReport } from "./TaxByStateReport";
+import { ConsignmentReport } from "./ConsignmentReport";
 import { resolvePreset, type DateRange, type DateRangePresetKey } from "@/lib/dateRange";
 import type {
   Bill,
@@ -28,7 +29,7 @@ export function ReportsView({
   isAdmin?: boolean;
   limited?: boolean;
 }) {
-  const [tab, setTab] = useState<"overview" | "vendor" | "purchases" | "tax">("overview");
+  const [tab, setTab] = useState<"overview" | "vendor" | "purchases" | "tax" | "consignment">("overview");
   const [range, setRange] = useState<DateRange>(() => resolvePreset("this_month"));
   const [rangeLabel, setRangeLabel] = useState("This month");
   const [rangeKey, setRangeKey] = useState<DateRangePresetKey | "custom">("this_month");
@@ -163,6 +164,14 @@ export function ReportsView({
             >
               Sales tax by state
             </button>
+            <button
+              onClick={() => setTab("consignment")}
+              className={`rounded px-2.5 py-1 font-medium ${
+                tab === "consignment" ? "bg-white shadow-sm" : "text-zinc-500"
+              }`}
+            >
+              Consignment
+            </button>
           </div>
         )}
         {tab === "overview" && (
@@ -212,6 +221,8 @@ export function ReportsView({
         <PurchasesByVendorReport isAdmin={isAdmin} />
       ) : tab === "tax" ? (
         <TaxByStateReport isAdmin={isAdmin} />
+      ) : tab === "consignment" ? (
+        <ConsignmentReport isAdmin={isAdmin} />
       ) : (
       <>
       {error && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}

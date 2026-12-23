@@ -14,6 +14,8 @@ export function consignmentTerms(commissionPct: string): string[] {
 }
 
 export const CONSIGNMENT_CATEGORY = "Consignment";
+/** Vendor name stamped on consigned products — vendor-based reports skip it. */
+export const CONSIGNMENT_VENDOR = "Consignment";
 
 /** Consignor's share of one unit sold at `priceCents`, after our commission. */
 export function consignorShareCents(priceCents: number, commissionBps: number): number {

@@ -9,7 +9,7 @@ export async function GET() {
     const actor = await requireScopedUser();
     const [products, inv, onOrderItems] = await Promise.all([
       prisma.product.findMany({
-        where: { active: true, trackStock: true },
+        where: { active: true, trackStock: true, vendor: { not: "Consignment" } },
         orderBy: { name: "asc" },
         take: 5000,
         select: {
