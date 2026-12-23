@@ -29,18 +29,19 @@ model Company {
 /// A physical store location. taxRateBps is basis points (975 = 9.75%) and is
 /// charged on every line of a sale rung by a cashier assigned to this store.
 model Store {
-  id               String   @id @default(cuid())
-  name             String   @unique
-  taxRateBps       Int      @default(0)
-  address          String   @default("")
-  phone            String   @default("")
-  email            String   @default("")
-  active           Boolean  @default(true)
+  consignments     ConsignmentAgreement[]
+  id               String                 @id @default(cuid())
+  name             String                 @unique
+  taxRateBps       Int                    @default(0)
+  address          String                 @default("")
+  phone            String                 @default("")
+  email            String                 @default("")
+  active           Boolean                @default(true)
   // Stripe Terminal Location this store's card readers are registered under.
   // Created on demand the first time a reader is paired (see lib/terminal.ts).
-  stripeLocationId String   @default("")
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  stripeLocationId String                 @default("")
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
   users             User[]
   sales             Sale[]
@@ -58,19 +59,20 @@ model Store {
 /// Staff who can sign in. role is "CASHIER", "MANAGER" (scoped to one store),
 /// or "ADMIN" (all stores, cross-store reports).
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  consignments ConsignmentAgreement[]
+  id           String                 @id @default(cuid())
+  email        String                 @unique
   name         String
   // Supabase Auth user id (auth.users.id). Identity and passwords live in
   // Supabase; this row carries the POS role/store assignment.
-  authId       String?  @unique
+  authId       String?                @unique
   // Rotated on every login. Only the device holding the matching cookie stays
   // signed in — a new login elsewhere logs the others out.
   sessionToken String?
-  role         String   @default("CASHIER")
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         String                 @default("CASHIER")
+  active       Boolean                @default(true)
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
 
   storeId String?
   store   Store?  @relation(fields: [storeId], references: [id])
@@ -288,23 +290,23 @@ model StoreCreditEntry {
 /// A sellable item. All money is stored as integer cents. Sales tax is not set
 /// per product — it comes from the cashier's Store (see Store.taxRateBps).
 model Product {
-  id          String  @id @default(cuid())
-  name        String
-  sku         String  @unique
-  barcode     String? @unique
-  description String?
+  id                String  @id @default(cuid())
+  name              String
+  sku               String  @unique
+  barcode           String? @unique
+  description       String?
   // Manufacturer model number — the SKU without its 3-letter vendor prefix.
-  modelNumber String  @default("")
-  priceCents  Int
-  costCents   Int     @default(0)
+  modelNumber       String  @default("")
+  priceCents        Int
+  costCents         Int     @default(0)
   // Unilateral minimum resale price, in cents. The item may never be sold
   // below this — after every discount — at the register. 0 = no floor.
-  umrpCents   Int     @default(0)
+  umrpCents         Int     @default(0)
   // Whether stock is counted at all. Quantities live per-store in StoreInventory.
-  trackStock  Boolean @default(true)
-  active      Boolean @default(true)
-  favorite    Boolean @default(false)
-  vendor      String  @default("")
+  trackStock        Boolean @default(true)
+  active            Boolean @default(true)
+  favorite          Boolean @default(false)
+  vendor            String  @default("")
   // This item doesn't count toward its vendor's rebate (Sales by vendor), even
   // though the vendor otherwise pays one — some SKUs are carved out by the
   // vendor's own program terms.
@@ -314,21 +316,23 @@ model Product {
   // Reorder planning: flag the product when total on-hand (all stores) falls
   // to reorderPoint or below (0 = not tracked); reorderQty is how many to
   // order (0 = suggest enough to get back above the point).
-  reorderPoint Int @default(0)
-  reorderQty   Int @default(0)
+  reorderPoint      Int     @default(0)
+  reorderQty        Int     @default(0)
 
   categoryId String?
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  createdAt  DateTime            @default(now())
-  updatedAt  DateTime            @updatedAt
-  saleItems  SaleItem[]
-  quoteItems QuoteItem[]
-  poItems    PurchaseOrderItem[]
-  inventory  StoreInventory[]
-  billItems  BillItem[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  saleItems       SaleItem[]
+  quoteItems      QuoteItem[]
+  poItems         PurchaseOrderItem[]
+  inventory       StoreInventory[]
+  billItems       BillItem[]
   // Sale payments this product was created from (trade-ins) — see SalePayment.tradeInProductId.
-  tradeInPayments SalePayment[] @relation("TradeInPayments")
+  tradeInPayments SalePayment[]       @relation("TradeInPayments")
+  // Set when this product is a consigned piece (see ConsignmentItem).
+  consignmentItem ConsignmentItem?
 
   @@index([categoryId])
   @@index([active])
@@ -419,29 +423,29 @@ model Sale {
   deliverySignedAt      DateTime?
   deliverySignedName    String    @default("")
 
-  paymentMethod   String
+  paymentMethod      String
   // Set when the whole sale was settled by a single check.
-  checkNumber     String           @default("")
+  checkNumber        String  @default("")
   // Website store only: the order number/id the website's own checkout
   // already assigned (often has a letter prefix, unlike `number` which is a
   // plain auto-incrementing int) — pasted in free-text to match records up.
-  websiteOrderNumber String        @default("")
-  tenderedCents   Int              @default(0)
-  changeCents     Int              @default(0)
-  note            String?
+  websiteOrderNumber String  @default("")
+  tenderedCents      Int     @default(0)
+  changeCents        Int     @default(0)
+  note               String?
 
   // Invoice payment terms, snapshotted from the customer at sale time, and the
   // due date they imply. dueDate is null for due-on-receipt / walk-in sales.
-  termsSnapshot             String    @default("")
-  dueDate                   DateTime?
-  customerTaxExemptSnapshot Boolean   @default(false)
-  customerTaxExemptReasonSnapshot String @default("")
+  termsSnapshot                   String    @default("")
+  dueDate                         DateTime?
+  customerTaxExemptSnapshot       Boolean   @default(false)
+  customerTaxExemptReasonSnapshot String    @default("")
 
   // Running total of everything collected against this sale (deposits +
   // balance payments), from the SalePayment rows. A deposit is a customer
   // liability, not revenue — the sale only counts as revenue on `paidAt`, once
   // amountPaidCents reaches totalCents and status flips to COMPLETED.
-  amountPaidCents Int           @default(0)
+  amountPaidCents Int            @default(0)
   payments        SalePayment[]
   emailLogs       SaleEmailLog[]
 
@@ -462,18 +466,18 @@ model Sale {
 
   // Customer the invoice is billed to. customerId may be null (walk-in);
   // the snapshot fields freeze the details onto this invoice.
-  customerId               String?
-  customer                 Customer? @relation(fields: [customerId], references: [id])
-  customerNameSnapshot     String    @default("")
-  customerCompanySnapshot  String    @default("")
-  customerEmailSnapshot    String    @default("")
-  customerPhoneSnapshot    String    @default("")
-  customerAddressSnapshot  String    @default("")
+  customerId                     String?
+  customer                       Customer? @relation(fields: [customerId], references: [id])
+  customerNameSnapshot           String    @default("")
+  customerCompanySnapshot        String    @default("")
+  customerEmailSnapshot          String    @default("")
+  customerPhoneSnapshot          String    @default("")
+  customerAddressSnapshot        String    @default("")
   // The customer's main (billing) address, kept when a different ship-to
   // replaces customerAddressSnapshot. "" = same as the ship-to.
-  customerBillingAddressSnapshot String @default("")
+  customerBillingAddressSnapshot String    @default("")
   // The chosen ship-to location's label, when the customer has more than one.
-  customerLocationSnapshot String    @default("")
+  customerLocationSnapshot       String    @default("")
 
   // The operator who was signed in and rang the sale.
   cashierId     String
@@ -617,28 +621,28 @@ model QuoteItem {
 /// status: "OPEN" | "CLOSED" | "SENT" | "RECEIVED" | "CANCELLED".
 /// subtotalCents = sum of every category line + item line amount.
 model PurchaseOrder {
-  id               String  @id @default(cuid())
-  poNumber         String  @unique
-  vendor           String
-  status           String  @default("OPEN")
+  id                  String  @id @default(cuid())
+  poNumber            String  @unique
+  vendor              String
+  status              String  @default("OPEN")
   // subtotalCents = every item line amount + shippingCents + dropShipFeeCents + taxCents.
-  subtotalCents    Int     @default(0)
+  subtotalCents       Int     @default(0)
   // Flat freight/shipping charge entered on the item-details section.
-  shippingCents    Int     @default(0)
+  shippingCents       Int     @default(0)
   // Flat drop-ship fee the vendor billed on this invoice.
-  dropShipFeeCents Int     @default(0)
+  dropShipFeeCents    Int     @default(0)
   // Sales tax the vendor charged on this invoice.
-  taxCents         Int     @default(0)
+  taxCents            Int     @default(0)
   // The state that tax was charged for (2-letter code), "" if not recorded.
-  taxState         String  @default("")
+  taxState            String  @default("")
   // Same fee/discount fields as a Bill — entered on the PO and carried onto
   // the first bill made from it (see BillModal).
-  minOrderFeeCents    Int @default(0)
-  processingFeeBps    Int @default(0)
-  processingFeeCents  Int @default(0)
-  earlyPayDiscountBps Int @default(0)
-  vendorCreditCents   Int @default(0)
-  note             String?
+  minOrderFeeCents    Int     @default(0)
+  processingFeeBps    Int     @default(0)
+  processingFeeCents  Int     @default(0)
+  earlyPayDiscountBps Int     @default(0)
+  vendorCreditCents   Int     @default(0)
+  note                String?
 
   // Header
   email             String    @default("")
@@ -715,48 +719,48 @@ model PurchaseOrderItem {
 /// A PO can have several bills against it (partial receipts).
 /// status: "OPEN" | "PAID".
 model Bill {
-  id            String    @id @default(cuid())
-  billNumber    String    @default("") // the vendor's own invoice number
-  vendor        String
-  billDate      DateTime  @default(now())
-  dueDate       DateTime?
-  terms         String    @default("") // "", "Due on receipt", "Net 15", ...
-  memo          String    @default("")
-  status        String    @default("OPEN")
-  paidAt        DateTime?
+  id                  String    @id @default(cuid())
+  billNumber          String    @default("") // the vendor's own invoice number
+  vendor              String
+  billDate            DateTime  @default(now())
+  dueDate             DateTime?
+  terms               String    @default("") // "", "Due on receipt", "Net 15", ...
+  memo                String    @default("")
+  status              String    @default("OPEN")
+  paidAt              DateTime?
   // How this bill was paid — "CASH" | "CARD" | "CHECK", or a custom method's
   // code from PaymentMethod (e.g. "ZELLE"). Set when marked paid.
-  paymentMethod String    @default("USBANK_6118")
+  paymentMethod       String    @default("USBANK_6118")
   // Amount payable: items + fees (+ any legacy PO tax/other costs) - discount - vendor credit.
-  subtotalCents Int       @default(0)
+  subtotalCents       Int       @default(0)
   // Fees billed on top of the items. Each is mirrored as an operating Expense
   // (linked by Expense.billId) so it shows in Reports → Operating expenses.
-  shippingCents       Int @default(0)
-  minOrderFeeCents    Int @default(0)
-  dropShipFeeCents    Int @default(0)
+  shippingCents       Int       @default(0)
+  minOrderFeeCents    Int       @default(0)
+  dropShipFeeCents    Int       @default(0)
   // Card/payment processing fee, entered as either a flat $ amount or a % of
   // the item total — processingFeeBps is only kept to redisplay/re-edit that
   // % later; the applied cost is always processingFeeCents (0 when entered
   // as a flat $ amount instead).
-  processingFeeBps    Int @default(0)
-  processingFeeCents  Int @default(0)
+  processingFeeBps    Int       @default(0)
+  processingFeeCents  Int       @default(0)
   // Early-pay discount in basis points (200 = 2.00%) of the item total, for
   // vendors who give extra off when paid within terms (e.g. Net 15).
-  earlyPayDiscountBps Int @default(0)
+  earlyPayDiscountBps Int       @default(0)
   // Vendor credit (returns, allowances) applied against this bill.
-  vendorCreditCents   Int @default(0)
+  vendorCreditCents   Int       @default(0)
   // Whether creating this bill also received its items (bumped
   // PurchaseOrderItem.receivedQuantity / store inventory). A "Copy to bill"
   // entry made before the goods shipped is false — deleting or editing it
   // must not touch receiving, unlike a normal receive-and-bill.
-  receivedItems Boolean   @default(true)
+  receivedItems       Boolean   @default(true)
   // Whether receivedItems' effect is currently reflected in inventory right
   // now. True from creation on a normal receive-and-bill. Reopening a PAID
   // bill reverses it (false) so the goods aren't double-counted while it's
   // being fixed; marking it PAID again re-applies it (true) using whatever
   // quantities are on the bill at that moment. Meaningless when
   // receivedItems is false (a bill-only entry never touched inventory).
-  inventoryApplied Boolean @default(true)
+  inventoryApplied    Boolean   @default(true)
 
   storeId String?
   store   Store?         @relation(fields: [storeId], references: [id])
@@ -802,16 +806,16 @@ model BillItem {
 /// net profit after all costs. Optionally linked to the PO it was logged
 /// from (e.g. a drop-ship fee variance found on the vendor's actual bill).
 model Expense {
-  id          String   @id @default(cuid())
-  category    String
-  payee       String   @default("") // landlord, utility company, …
-  amountCents Int
-  expenseDate DateTime @default(now())
-  memo        String   @default("")
-  status      String   @default("PAID") // "PAID" | "UNPAID"
+  id            String   @id @default(cuid())
+  category      String
+  payee         String   @default("") // landlord, utility company, …
+  amountCents   Int
+  expenseDate   DateTime @default(now())
+  memo          String   @default("")
+  status        String   @default("PAID") // "PAID" | "UNPAID"
   // How this bill was paid — "CASH" | "CARD" | "CHECK", or a custom method's
   // code from PaymentMethod (e.g. "ZELLE").
-  paymentMethod String @default("CASH")
+  paymentMethod String   @default("CASH")
 
   storeId String?
   store   Store?  @relation(fields: [storeId], references: [id])
@@ -892,8 +896,8 @@ model SalePayment {
   method                String // "CASH" | "CARD" | "CHECK" | "CREDIT" (store credit) | "TRADE" (trade-in)
   // Set when method is TRADE — the product created from the traded-in item
   // (and received into inventory) when this payment was recorded.
-  tradeInProductId String?
-  tradeInProduct   Product? @relation("TradeInPayments", fields: [tradeInProductId], references: [id])
+  tradeInProductId      String?
+  tradeInProduct        Product? @relation("TradeInPayments", fields: [tradeInProductId], references: [id])
   // The customer's check number, when method is CHECK.
   checkNumber           String   @default("")
   // The day the money was received — deposits and balance payments each land on
@@ -969,20 +973,20 @@ model PaymentMethod {
 /// software subscription. "Post due" on the Bills page turns the ones whose
 /// nextDate has arrived into real Expense rows and rolls nextDate forward.
 model RecurringExpense {
-  id          String   @id @default(cuid())
-  category    String
-  payee       String   @default("")
-  amountCents Int
-  memo        String   @default("")
+  id            String   @id @default(cuid())
+  category      String
+  payee         String   @default("")
+  amountCents   Int
+  memo          String   @default("")
   // Status the generated Expense gets ("PAID" | "UNPAID").
-  status      String   @default("PAID")
+  status        String   @default("PAID")
   // Payment method the generated Expense gets — same codes as Expense.paymentMethod.
-  paymentMethod String @default("CASH")
+  paymentMethod String   @default("CASH")
   // "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY".
-  frequency   String   @default("MONTHLY")
+  frequency     String   @default("MONTHLY")
   // Next calendar day an expense should be posted for.
-  nextDate    DateTime
-  active      Boolean  @default(true)
+  nextDate      DateTime
+  active        Boolean  @default(true)
 
   storeId String?
   store   Store?  @relation(fields: [storeId], references: [id])
@@ -1034,19 +1038,19 @@ model SaleEmailLog {
 /// A payroll employee (separate from POS logins). Only the last 4 of the SSN are
 /// kept; the full W-4 / I-9 / ID live as private documents (EmployeeDocument).
 model Employee {
-  id        String  @id @default(cuid())
+  id        String    @id @default(cuid())
   firstName String
   lastName  String
-  email     String  @default("")
-  phone     String  @default("")
-  street    String  @default("")
-  city      String  @default("")
-  state     String  @default("TN")
-  zip       String  @default("")
-  ssnLast4  String  @default("")
+  email     String    @default("")
+  phone     String    @default("")
+  street    String    @default("")
+  city      String    @default("")
+  state     String    @default("TN")
+  zip       String    @default("")
+  ssnLast4  String    @default("")
   hireDate  DateTime?
-  active    Boolean @default(true)
-  notes     String  @default("")
+  active    Boolean   @default(true)
+  notes     String    @default("")
 
   // "HOURLY" (rate x hours, overtime at 1.5x) or "SALARY" (annual / 26).
   payType           String @default("HOURLY")
@@ -1084,12 +1088,12 @@ model EmployeeDocument {
 
 /// One biweekly (or ad-hoc) pay run.
 model PayrollRun {
-  id          String   @id @default(cuid())
+  id          String         @id @default(cuid())
   periodStart DateTime
   periodEnd   DateTime
   payDate     DateTime
-  note        String   @default("")
-  createdAt   DateTime @default(now())
+  note        String         @default("")
+  createdAt   DateTime       @default(now())
   entries     PayrollEntry[]
 
   @@index([payDate])
@@ -1103,19 +1107,19 @@ model PayrollEntry {
   employeeId String
   employee   Employee   @relation(fields: [employeeId], references: [id])
 
-  nameSnapshot       String
-  payType            String
-  rateCents          Int // hourly rate, or the per-period salary
-  regularHoursX100   Int @default(0)
-  overtimeHoursX100  Int @default(0)
-  grossCents         Int
+  nameSnapshot      String
+  payType           String
+  rateCents         Int // hourly rate, or the per-period salary
+  regularHoursX100  Int    @default(0)
+  overtimeHoursX100 Int    @default(0)
+  grossCents        Int
 
   // Withheld from the employee.
-  fedWithholdingCents    Int
-  ssEmployeeCents        Int
-  medicareEmployeeCents  Int
-  addlMedicareCents      Int
-  netPayCents            Int
+  fedWithholdingCents   Int
+  ssEmployeeCents       Int
+  medicareEmployeeCents Int
+  addlMedicareCents     Int
+  netPayCents           Int
 
   // Paid by the employer on top.
   ssEmployerCents       Int
@@ -1129,15 +1133,15 @@ model PayrollEntry {
 
 /// Singleton payroll settings (id "payroll").
 model PayrollSettings {
-  id                String @id @default("payroll")
+  id                String   @id @default("payroll")
   // Tennessee employer unemployment (SUTA) rate in basis points — 270 = 2.70%
   // (the new-employer rate); replace it with the rate on your TN notice.
-  sutaRateBps       Int    @default(270)
-  sutaWageBaseCents Int    @default(700000)
+  sutaRateBps       Int      @default(270)
+  sutaWageBaseCents Int      @default(700000)
   // Federal unemployment, net of the state credit: 0.6% on the first $7,000.
-  futaRateBps       Int    @default(60)
-  futaWageBaseCents Int    @default(700000)
-  employerEin       String @default("")
+  futaRateBps       Int      @default(60)
+  futaWageBaseCents Int      @default(700000)
+  employerEin       String   @default("")
   updatedAt         DateTime @updatedAt
 }
 
@@ -1180,4 +1184,62 @@ model VendorRebate {
 
   @@index([receivedDate])
   @@index([storeId])
+}
+
+/// Someone who consigns pieces with us (not a Vendor — they get their own tab).
+model Consignor {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String   @default("")
+  email     String   @default("")
+  address   String   @default("")
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  agreements ConsignmentAgreement[]
+
+  @@index([name])
+}
+
+/// One consignment intake: a consignor's pieces, our commission, and the
+/// printable agreement. Its items become Products in the "Consignment" category.
+model ConsignmentAgreement {
+  id            String    @id @default(cuid())
+  number        Int       @unique
+  consignorId   String
+  consignor     Consignor @relation(fields: [consignorId], references: [id])
+  // Our commission, in basis points (3000 = 30%). Varies per agreement.
+  commissionBps Int
+  // "ACTIVE" | "CLOSED"
+  status        String    @default("ACTIVE")
+  agreementDate DateTime  @default(now())
+  notes         String    @default("")
+  storeId       String?
+  store         Store?    @relation(fields: [storeId], references: [id])
+  createdById   String
+  createdBy     User      @relation(fields: [createdById], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  items ConsignmentItem[]
+
+  @@index([consignorId])
+  @@index([storeId])
+}
+
+model ConsignmentItem {
+  id          String               @id @default(cuid())
+  agreementId String
+  agreement   ConsignmentAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  modelNumber String               @default("")
+  description String
+  quantity    Int                  @default(1)
+  // Asking (retail) price per unit, in cents.
+  priceCents  Int
+  // The register product created for this piece.
+  productId   String?              @unique
+  product     Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([agreementId])
 }

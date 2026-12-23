@@ -1,0 +1,99 @@
+import { NextRequest } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { HttpError } from "@/lib/auth";
+import { requireScopedRole, requireScopedUser, scopeStoreId } from "@/lib/scope";
+import { ok, toErrorResponse } from "@/lib/api";
+import { consignorShareCents, PAYOUT_DELAY_DAYS } from "@/lib/consignment";
+
+type Params = { params: Promise<{ id: string }> };
+
+/** The agreement, with what has sold and what we owe the consignor so far. */
+export async function GET(_req: NextRequest, { params }: Params) {
+  try {
+    const actor = await requireScopedUser();
+    const { id } = await params;
+    const a = await prisma.consignmentAgreement.findUnique({
+      where: { id },
+      include: { consignor: true, items: { orderBy: { id: "asc" } }, createdBy: { select: { name: true } } },
+    });
+    const scoped = scopeStoreId(actor);
+    if (!a || (scoped && a.storeId !== scoped)) throw new HttpError(404, "Agreement not found");
+
+    const productIds = a.items.map((i) => i.productId).filter((x): x is string => !!x);
+    const sold = productIds.length
+      ? await prisma.saleItem.findMany({
+          where: { productId: { in: productIds }, sale: { status: { in: ["COMPLETED", "INVOICED"] } } },
+          select: {
+            productId: true,
+            quantity: true,
+            unitPriceCents: true,
+            discountCents: true,
+            sale: { select: { createdAt: true, paidAt: true, status: true } },
+          },
+        })
+      : [];
+    const stock = productIds.length
+      ? await prisma.storeInventory.groupBy({
+          by: ["productId"],
+          where: { productId: { in: productIds } },
+          _sum: { quantity: true },
+        })
+      : [];
+    const onHand = new Map(stock.map((s) => [s.productId, s._sum.quantity ?? 0]));
+
+    const items = a.items.map((it) => {
+      const rows = sold.filter((s) => s.productId === it.productId);
+      const qtySold = rows.reduce((n, r) => n + r.quantity, 0);
+      // Net sale amount (after line discounts, before tax).
+      const saleCents = rows.reduce((n, r) => n + r.unitPriceCents * r.quantity - r.discountCents, 0);
+      const payoutCents = saleCents - Math.round((saleCents * a.commissionBps) / 10000);
+      const lastSold = rows.reduce<Date | null>((d, r) => {
+        const when = r.sale.paidAt ?? r.sale.createdAt;
+        return !d || when > d ? when : d;
+      }, null);
+      const payAfter = lastSold ? new Date(lastSold.getTime() + PAYOUT_DELAY_DAYS * 86_400_000) : null;
+      return {
+        ...it,
+        qtySold,
+        saleCents,
+        payoutCents,
+        payAfter,
+        onHand: it.productId ? (onHand.get(it.productId) ?? 0) : 0,
+        daysListed: Math.floor((Date.now() - a.agreementDate.getTime()) / 86_400_000),
+        shareAtAskCents: consignorShareCents(it.priceCents, a.commissionBps),
+      };
+    });
+    return ok({ agreement: { ...a, items } });
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+}
+
+const updateSchema = z.object({
+  commissionBps: z.number().int().min(0).max(10000).optional(),
+  status: z.enum(["ACTIVE", "CLOSED"]).optional(),
+  notes: z.string().trim().max(2000).optional(),
+});
+
+export async function PUT(req: NextRequest, { params }: Params) {
+  try {
+    await requireScopedRole("MANAGER", "ADMIN");
+    const { id } = await params;
+    const f = updateSchema.parse(await req.json());
+    const a = await prisma.consignmentAgreement.update({ where: { id }, data: f });
+    // Keep each piece's cost (our payout obligation) in step with the commission.
+    if (f.commissionBps !== undefined) {
+      const items = await prisma.consignmentItem.findMany({ where: { agreementId: id, productId: { not: null } } });
+      for (const it of items) {
+        await prisma.product.update({
+          where: { id: it.productId! },
+          data: { costCents: consignorShareCents(it.priceCents, f.commissionBps) },
+        });
+      }
+    }
+    return ok({ agreement: a });
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+}
