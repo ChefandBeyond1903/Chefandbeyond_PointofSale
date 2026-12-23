@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
         const category = await tx.category.upsert({
           where: { name: CONSIGNMENT_CATEGORY },
           update: {},
-          create: { name: CONSIGNMENT_CATEGORY },
+          create: { name: CONSIGNMENT_CATEGORY, favorite: true },
         });
         const created = await tx.consignmentAgreement.create({
           data: {
