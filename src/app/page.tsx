@@ -138,6 +138,8 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  // Vendor filter — type or pick; narrows search results, or browses a vendor on its own.
+  const [activeVendor, setActiveVendor] = useState("");
   // Favorite category tiles show by default; the cashier can hide/reshow
   // them with the "Catalog"/"Hide" button.
   const [catalogOpen, setCatalogOpen] = useState(true);
@@ -748,22 +750,37 @@ export default function RegisterPage() {
 
   const isSearching = query.trim().length > 0;
 
+  // Vendor names for the dropdown, taken from the full catalog.
+  const vendorOptions = useMemo(
+    () =>
+      [...new Set((allProducts ?? []).map((p) => (p.vendor ?? "").trim()).filter(Boolean))].sort(
+        (a, b) => a.localeCompare(b),
+      ),
+    [allProducts],
+  );
+  const vendorQ = activeVendor.trim().toLowerCase();
+  const hasVendorFilter = vendorQ !== "";
+
   const filtered = useMemo(() => {
     // Picking a category browses everything in stock somewhere, not just
     // favorites — favorites only govern the no-category default view.
     const source = isSearching
       ? (searchHits ?? [])
-      : activeCategory
+      : activeCategory || hasVendorFilter
         ? (allProducts ?? [])
         : favorites;
-    const byCategory = source.filter((p) => !activeCategory || p.categoryId === activeCategory);
+    const byCategory = source.filter(
+      (p) =>
+        (!activeCategory || p.categoryId === activeCategory) &&
+        (!hasVendorFilter || (p.vendor ?? "").toLowerCase().includes(vendorQ)),
+    );
     // Out-of-stock items are still listed and sellable (stock may go negative);
     // in-stock ones just come first, keeping relevance/name order within each
     // group (sort is stable).
-    return isSearching || activeCategory
+    return isSearching || activeCategory || hasVendorFilter
       ? [...byCategory].sort((a, b) => Number(!hasStockSomewhere(a)) - Number(!hasStockSomewhere(b)))
       : byCategory;
-  }, [isSearching, searchHits, allProducts, favorites, activeCategory]);
+  }, [isSearching, searchHits, allProducts, favorites, activeCategory, vendorQ, hasVendorFilter]);
 
   // Categories starred to show as icon tiles on the register's home view.
   const favoriteCategories = useMemo(() => categories.filter((c) => c.favorite), [categories]);
@@ -1523,6 +1540,26 @@ export default function RegisterPage() {
             onKeyDown={onSearchKeyDown}
             autoFocus
           />
+          <input
+            className="input w-36 shrink-0 sm:w-44"
+            list="register-vendor-list"
+            placeholder="Vendor…"
+            value={activeVendor}
+            onFocus={() => {
+              if (!allProducts) loadAllProducts();
+            }}
+            onChange={(e) => {
+              setActiveVendor(e.target.value);
+              if (e.target.value && !allProducts) loadAllProducts();
+            }}
+            aria-label="Filter by vendor"
+            title="Filter by vendor — type or pick"
+          />
+          <datalist id="register-vendor-list">
+            {vendorOptions.map((v) => (
+              <option key={v} value={v} />
+            ))}
+          </datalist>
           <button
             type="button"
             onClick={() => setScanOpen(true)}
@@ -1598,7 +1635,7 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {(isSearching || !!activeCategory) &&
+        {(isSearching || !!activeCategory || hasVendorFilter) &&
           (loading ? (
             <p className="text-sm text-zinc-500">Loading catalog…</p>
           ) : (

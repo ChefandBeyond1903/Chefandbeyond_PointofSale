@@ -99,6 +99,7 @@ export function ProductManager({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [vendorNames, setVendorNames] = useState<string[]>([]);
+  const [vendorFilter, setVendorFilter] = useState("");
 
   // Per-store on-hand for the product open in the edit modal.
   const [editStock, setEditStock] = useState<
@@ -232,15 +233,19 @@ export function ProductManager({
 
   const filtered = useMemo(() => {
     const s = q.trim();
+    const vq = vendorFilter.trim().toLowerCase();
+    const byVendor = vq
+      ? products.filter((p) => (p.vendor ?? "").toLowerCase().includes(vq))
+      : products;
     const list = s
-      ? products.filter((p) =>
+      ? byVendor.filter((p) =>
           matchesSearch(s, [p.name, p.description, p.sku, p.modelNumber, p.vendor, p.barcode]),
         )
-      : products;
+      : byVendor;
     // In-stock first, then name. (Out-of-stock = tracked with stock <= 0.)
     const rank = (p: Product) => (p.trackStock && p.stock <= 0 ? 1 : 0);
     return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-  }, [products, q]);
+  }, [products, q, vendorFilter]);
 
   type ProductSortKey = "name" | "sku" | "vendor" | "category" | "price" | "minPrice" | "stock";
   const { sorted, sortKey, sortDir, sortBy } = useSort<Product, ProductSortKey>(
@@ -630,6 +635,21 @@ export function ProductManager({
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+        <input
+          className="input max-w-52"
+          list="products-vendor-filter"
+          placeholder="Vendor — type or pick…"
+          value={vendorFilter}
+          onChange={(e) => setVendorFilter(e.target.value)}
+          aria-label="Filter by vendor"
+        />
+        <datalist id="products-vendor-filter">
+          {[...new Set([...vendorNames, ...products.map((p) => (p.vendor ?? "").trim())].filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b))
+            .map((v) => (
+              <option key={v} value={v} />
+            ))}
+        </datalist>
         {canManage ? (
           <button onClick={startCreate} className="btn-primary ml-auto">
             + New product
