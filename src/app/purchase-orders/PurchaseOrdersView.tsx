@@ -194,7 +194,7 @@ export function PurchaseOrdersView({
           onChange={(r) => setRange(r)}
           onClear={() => setRange(null)}
         />
-        <div className="ml-auto flex gap-1 rounded-md bg-zinc-100 p-1 text-sm">
+        <div className="ml-auto flex max-w-full flex-wrap gap-1 rounded-md bg-zinc-100 p-1 text-sm">
           {STATUSES.map((s) => (
             <button
               key={s}

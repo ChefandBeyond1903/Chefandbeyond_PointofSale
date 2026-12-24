@@ -252,7 +252,7 @@ export function Nav({ user }: { user: SessionUser }) {
     <>
       <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white">
         {/* Mobile bar: tapping the logo opens the slide-out menu. */}
-        <div className="flex h-14 items-center px-2 sm:hidden">
+        <div className="flex h-14 items-center px-2 lg:hidden">
           <button
             onClick={() => setDrawerOpen(true)}
             className="-ml-0.5 flex items-center gap-2 rounded-md py-1.5 pl-2 pr-3 font-semibold tracking-tight hover:bg-zinc-50"
@@ -297,13 +297,13 @@ export function Nav({ user }: { user: SessionUser }) {
           </button>
         </div>
         {mobileSearchOpen && (
-          <div className="border-t border-zinc-100 px-2 pb-2 pt-1.5 sm:hidden">
+          <div className="border-t border-zinc-100 px-2 pb-2 pt-1.5 lg:hidden">
             <GlobalSearch className="w-full" />
           </div>
         )}
 
         {/* Desktop bar: five workflow groups. */}
-        <div className="mx-auto hidden w-full max-w-[1600px] flex-col px-4 sm:flex">
+        <div className="mx-auto hidden w-full max-w-[1600px] flex-col px-4 lg:flex">
           <div className="flex h-14 items-center gap-1">
             <span className="mr-4 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
               <span className="grid h-7 w-7 place-items-center rounded-md bg-indigo-600 text-xs font-bold text-white">
@@ -356,7 +356,7 @@ export function Nav({ user }: { user: SessionUser }) {
           {/* Sub-tabs for the active group — only when it actually has more
               than one page (Customers is a single page, so it never shows). */}
           {activeGroup && activeGroup.items.length > 1 && (
-            <div className="-mt-px flex items-center gap-1 border-t border-zinc-100 pb-2 pt-2">
+            <div className="-mt-px flex flex-wrap items-center gap-1 border-t border-zinc-100 pb-2 pt-2">
               {activeGroup.items.map((i) => {
                 const active = isActive(i.href);
                 const badge = badgeFor(i.href);
@@ -389,7 +389,7 @@ export function Nav({ user }: { user: SessionUser }) {
 
       {/* Mobile slide-out menu — the same five groups as desktop. */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 sm:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden">
           <div
             className="cbpos-overlay absolute inset-0 bg-black/50"
             onClick={() => setDrawerOpen(false)}

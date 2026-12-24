@@ -127,7 +127,7 @@ export function ReportsView({
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">Reports</h1>
         {!limited && (
-          <div className="flex gap-1 rounded-md bg-zinc-100 p-1 text-sm">
+          <div className="flex max-w-full flex-wrap gap-1 rounded-md bg-zinc-100 p-1 text-sm">
             <button
               onClick={() => setTab("overview")}
               className={`rounded px-2.5 py-1 font-medium ${
