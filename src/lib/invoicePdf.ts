@@ -12,6 +12,8 @@ import {
 } from "@/lib/invoiceEmail";
 import { modelFromSku } from "@/lib/modelNumber";
 import { QUOTE_TERMS, QUOTE_TERMS_TITLE } from "@/lib/quoteTerms";
+import { supabaseAdmin } from "@/lib/supabase";
+import { DELIVERY_SIGNATURE_BUCKET } from "@/lib/storage";
 
 const RED = rgb(61 / 255, 139 / 255, 47 / 255); // logo green (name kept from the old red design)
 const GREEN = rgb(0.239, 0.545, 0.184);
@@ -42,6 +44,19 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number): stri
     out.push(line);
   }
   return out;
+}
+
+/** The signature PNG from private storage, or null if it can't be read. */
+async function loadSignature(path: string): Promise<Uint8Array | null> {
+  try {
+    const { data, error } = await supabaseAdmin().storage.from(DELIVERY_SIGNATURE_BUCKET).download(path);
+    if (error || !data) throw error ?? new Error("empty download");
+    return new Uint8Array(await data.arrayBuffer());
+  } catch (err) {
+    // The invoice must still print; the "Signed by" line is drawn regardless.
+    console.error("Could not load delivery signature", path, err);
+    return null;
+  }
 }
 
 /** A letter-size PDF of one invoice. Returns the raw bytes. */
@@ -285,6 +300,26 @@ export async function buildInvoicePdf(
     y -= 10.5;
   }
   y = Math.min(y, totalsEnd) - 14;
+
+  // Proof the customer received the item(s): signature, name and time.
+  if (!isQuote && sale.deliverySignaturePath && sale.deliverySignedAt) {
+    const bytes = await loadSignature(sale.deliverySignaturePath);
+    const image = bytes ? await pdf.embedPng(bytes) : null;
+    const size = image?.scaleToFit(220, 56);
+    ensure((size?.height ?? 0) + 60);
+    text("Customer received the item(s):", M, 9.5, font, GRAY);
+    y -= 8;
+    if (image && size) {
+      y -= size.height;
+      page.drawImage(image, { x: M, y, width: size.width, height: size.height });
+    }
+    y -= 12;
+    const when = sale.deliverySignedAt.toLocaleString("en-US", { timeZone: "America/Chicago" });
+    const by = sale.deliverySignedName ? `Signed by ${sale.deliverySignedName}` : "Signed";
+    text(`${by} — ${when}`, M, 8.5, font, GRAY);
+    y -= 22;
+  }
+
   ensure(16);
   text(isQuote ? "Thank you for your interest!" : "Thank you for your business!", M, 10, bold, RED);
 

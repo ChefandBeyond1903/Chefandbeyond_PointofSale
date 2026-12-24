@@ -42,6 +42,10 @@ export type EmailSale = {
     serialNumber: string | null;
   }[];
   salesperson: { name: string } | null;
+  /** Customer's delivery signature (private storage path), printed on the PDF. */
+  deliverySignaturePath?: string;
+  deliverySignedAt?: Date | null;
+  deliverySignedName?: string;
 };
 
 export type EmailCompany = {
