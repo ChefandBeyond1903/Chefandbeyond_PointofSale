@@ -14,6 +14,8 @@ import { ok } from "@/lib/api";
 import { verifyPaidIntent } from "@/lib/terminal";
 import { parseEventDate } from "@/lib/date";
 import { verifyAdminOverrideToken } from "@/lib/adminOverride";
+import { notifySale } from "@/lib/push";
+import { after } from "next/server";
 
 /**
  * Creates a sale (or, with dryRun, validates one) on behalf of `user`. Shared by
@@ -728,6 +730,36 @@ export async function createSale(user: SessionUser, raw: unknown) {
 
     return created;
   });
+
+  // Tell the phones once the response is on its way, so checkout isn't slowed.
+  // Old invoices typed in with a past date aren't news (yesterday still
+  // counts: a late-evening website order can arrive the next day).
+  const cutoff = new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA", {
+    timeZone: "America/Chicago",
+  });
+  const backdated = body.saleDate
+    ? new Date(body.saleDate).toISOString().slice(0, 10) < cutoff
+    : false;
+  if (!backdated) {
+    const who = sale.customerCompanySnapshot || sale.customerNameSnapshot || "Customer";
+    const where = (sale.storeNameSnapshot || "").replace(/^Chef and Beyond - /, "");
+    const owed = sale.totalCents - sale.amountPaidCents;
+    const state =
+      sale.totalCents < 0
+        ? "Return"
+        : sale.status === "INVOICED"
+          ? `${formatMoney(owed)} still owed`
+          : "Paid";
+    after(() =>
+      notifySale(sale.storeId, {
+        title: `New sale: ${formatMoney(sale.totalCents)}`,
+        body: [who, `Invoice ${sale.websiteOrderNumber || `#${sale.number}`}`, where, state]
+          .filter(Boolean)
+          .join(" · "),
+        url: `/invoices?open=${sale.id}`,
+      }),
+    );
+  }
 
   return ok({ sale }, 201);
 }

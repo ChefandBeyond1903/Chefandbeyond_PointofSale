@@ -12,7 +12,7 @@ export async function POST() {
     }
     const devices = await notifyUser(user.id, {
       title: "CB POS alerts are on",
-      body: "You'll get a notification like this whenever a customer pays an invoice online.",
+      body: "You'll get a notification like this for every new sale and online payment.",
       url: "/",
     });
     if (!devices) throw new HttpError(400, "No device is subscribed yet — turn alerts on first.");

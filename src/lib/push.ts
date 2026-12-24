@@ -2,7 +2,7 @@ import "server-only";
 import { setVapidDetails, sendNotification } from "web-push";
 import { prisma } from "@/lib/prisma";
 
-// Web push to the devices that opted in to payment alerts.
+// Web push to the devices that opted in to sale & payment alerts.
 // VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY — a key pair from `npx web-push generate-vapid-keys`.
 // VAPID_SUBJECT — a mailto: or https: contact for the push services.
 
@@ -24,6 +24,19 @@ export type PushPayload = { title: string; body: string; url?: string };
  */
 export async function notifyPayment(payload: PushPayload): Promise<void> {
   await sendPush(payload, { user: { active: true, role: { in: ["ADMIN", "MANAGER"] } } });
+}
+
+/**
+ * A new sale: every admin, plus the managers of the store that made it. The
+ * person who rang it up is included — their other devices should hear it too.
+ */
+export async function notifySale(storeId: string | null, payload: PushPayload): Promise<void> {
+  await sendPush(payload, {
+    user: {
+      active: true,
+      OR: [{ role: "ADMIN" }, ...(storeId ? [{ role: "MANAGER", storeId }] : [])],
+    },
+  });
 }
 
 /** A test alert to one user's own devices. Returns how many devices were tried. */

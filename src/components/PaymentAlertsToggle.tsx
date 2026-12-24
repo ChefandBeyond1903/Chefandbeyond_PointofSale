@@ -13,7 +13,7 @@ function keyToBytes(base64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-/** Turns payment alerts (web push) on or off for this device. */
+/** Turns sale & payment alerts (web push) on or off for this device. */
 export function PaymentAlertsToggle({ className = "" }: { className?: string }) {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
@@ -85,12 +85,12 @@ export function PaymentAlertsToggle({ className = "" }: { className?: string }) 
 
   const text =
     state === "unsupported"
-      ? "Payment alerts: add CB POS to your Home Screen first"
+      ? "Sale alerts: add CB POS to your Home Screen first"
       : state === "denied"
-        ? "Payment alerts blocked — allow notifications in your device settings"
+        ? "Sale alerts blocked — allow notifications in your device settings"
         : state === "on"
-          ? "🔔 Payment alerts: on (tap to turn off)"
-          : "🔔 Turn on payment alerts";
+          ? "🔔 Sale alerts: on (tap to turn off)"
+          : "🔔 Turn on sale alerts";
 
   return (
     <div className={className}>
