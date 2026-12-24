@@ -390,7 +390,7 @@ export function InvoiceForm({
               ...r,
               productName: name,
               productId: match?.id ?? null,
-              sku: match ? match.sku : r.sku,
+              sku: match ? match.sku : r.productId ? "" : r.sku,
               unitPriceCents: match ? match.priceCents : r.unitPriceCents,
             },
       ),
@@ -403,6 +403,19 @@ export function InvoiceForm({
         r.key !== rowKey
           ? r
           : { ...r, productName: p.name, productId: p.id, sku: p.sku, unitPriceCents: p.priceCents },
+      ),
+    );
+  }
+
+  // Typing in the Model # box: an exact model number fills in the line.
+  function onModelPick(rowKey: string, sku: string) {
+    const match = products.find((p) => p.sku.toLowerCase() === sku.trim().toLowerCase());
+    if (match) return onProductSelect(rowKey, match);
+    setLines((rows) =>
+      rows.map((r) =>
+        r.key !== rowKey
+          ? r
+          : { ...r, sku, productId: null, productName: r.productId ? "" : r.productName },
       ),
     );
   }
@@ -936,7 +949,7 @@ export function InvoiceForm({
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 p-4 pb-28">
+    <div className="w-full flex-1 p-4 pb-28">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-semibold">
           {savedSale ? `Invoice #${savedSale.number}` : "Create invoice"}
@@ -1168,12 +1181,12 @@ export function InvoiceForm({
             <table className="w-full min-w-[640px] text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-zinc-400">
                 <tr>
-                  <th className="py-1.5">Product</th>
-                  <th className="w-24 py-1.5">SKU</th>
-                  <th className="w-20 py-1.5 text-right">Qty</th>
+                  <th className="w-28 py-1.5 lg:w-48">Model #</th>
+                  <th className="py-1.5">Description</th>
+                  <th className="w-16 py-1.5 text-right lg:w-20">Qty</th>
                   <th className="w-28 py-1.5 text-right">Price</th>
-                  <th className="w-40 py-1.5 text-right">Discount</th>
-                  <th className="w-28 py-1.5 text-right">Amount</th>
+                  <th className="w-36 py-1.5 text-right lg:w-40">Discount</th>
+                  <th className="w-24 py-1.5 text-right lg:w-28">Amount</th>
                   <th className="w-8 py-1.5"></th>
                 </tr>
               </thead>
@@ -1185,6 +1198,15 @@ export function InvoiceForm({
                   const rowProduct = products.find((p) => p.id === row.productId);
                   return (
                     <tr key={row.key} className="border-t border-zinc-100 align-top">
+                      <td className="py-1 pr-2">
+                        <ProductPicker
+                          value={row.sku}
+                          placeholder="Model #"
+                          products={products}
+                          onText={(t) => onModelPick(row.key, t)}
+                          onSelect={(p) => onProductSelect(row.key, p)}
+                        />
+                      </td>
                       <td className="py-1 pr-2">
                         <ProductPicker
                           value={row.productName}
@@ -1221,7 +1243,6 @@ export function InvoiceForm({
                             />
                           ))}
                       </td>
-                      <td className="py-1 pr-2 text-zinc-500">{row.sku}</td>
                       <td className="py-1 pr-2">
                         <input
                           className="input h-8 text-right"
@@ -1532,7 +1553,7 @@ export function InvoiceForm({
       </fieldset>
 
       <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 p-3 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-1">
           {!savedSale ? (
             <>
               <button onClick={doSave} disabled={saving || storeMissing} className="btn-secondary">
@@ -1683,6 +1704,7 @@ function ProductPicker({
   onSelect,
   onAddNew,
   onWebsite,
+  placeholder = "Search products…",
 }: {
   value: string;
   products: ProductLite[];
@@ -1690,6 +1712,7 @@ function ProductPicker({
   onSelect: (p: ProductLite) => void;
   onAddNew?: () => void;
   onWebsite?: () => void;
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<{ left: number; top: number; width: number } | null>(null);
@@ -1745,7 +1768,7 @@ function ProductPicker({
       <input
         ref={inputRef}
         className="input h-8"
-        placeholder="Name or SKU"
+        placeholder={placeholder}
         value={value}
         onChange={(e) => {
           onText(e.target.value);
