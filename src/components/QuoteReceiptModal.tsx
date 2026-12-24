@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
 import { formatBps, formatMoney } from "@/lib/money";
@@ -40,6 +40,32 @@ export function QuoteReceiptModal({
   const [company, setCompany] = useState<Company | null>(companyProp ?? null);
   const [error, setError] = useState<string | null>(null);
   const [paper, setPaper] = usePrintPaper();
+  // With spec sheets on, the preview is the real PDF (quote + each product's
+  // spec sheet) instead of the on-screen receipt.
+  const pdfPreview = includeSpecSheets && !!quote;
+  const pdfFrame = useRef<HTMLIFrameElement>(null);
+  const [pdfLoading, setPdfLoading] = useState(true);
+  const pdfUrl = quote ? `/api/quotes/${quote.id}/pdf${includeSpecSheets ? "?specs=1" : ""}` : "";
+
+  function printOrSave() {
+    if (!quote) return;
+    if (pdfPreview) {
+      try {
+        const w = pdfFrame.current?.contentWindow;
+        if (w && !pdfLoading) {
+          w.focus();
+          w.print();
+          return;
+        }
+      } catch {
+        /* the browser won't print the embedded PDF — open it in its own tab */
+      }
+      window.open(pdfUrl, "_blank", "noopener");
+      return;
+    }
+    if (paper === "full") window.open(pdfUrl, "_blank", "noopener");
+    else window.print();
+  }
 
   useEffect(() => {
     if (quoteProp || !quoteId) return;
@@ -76,13 +102,28 @@ export function QuoteReceiptModal({
     >
       <div
         className={`receipt-modal-card card max-h-[92vh] w-full overflow-y-auto p-4 sm:p-6 ${
-          paper === "full" ? "max-w-xl" : "max-w-sm"
+          pdfPreview ? "max-w-4xl" : paper === "full" ? "max-w-xl" : "max-w-sm"
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="receipt-modal-inner w-full">
           {!quote ? (
             <p className="py-8 text-center text-sm text-zinc-500">{error ?? "Loading quote…"}</p>
+          ) : pdfPreview ? (
+            <div className="relative rounded-md border border-zinc-200 bg-zinc-100">
+              {pdfLoading && (
+                <p className="absolute inset-0 z-10 grid place-items-center bg-zinc-100 text-sm text-zinc-500">
+                  Building the quote with spec sheets…
+                </p>
+              )}
+              <iframe
+                ref={pdfFrame}
+                src={pdfUrl}
+                title="Quote with spec sheets"
+                className="h-[70vh] w-full rounded-md"
+                onLoad={() => setPdfLoading(false)}
+              />
+            </div>
           ) : (
             <div
               id="receipt"
@@ -188,21 +229,11 @@ export function QuoteReceiptModal({
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <PrintPaperToggle value={paper} onChange={setPaper} />
-            {includeSpecSheets && (
-              <p className="basis-full text-xs text-indigo-700">
-                Spec sheets are on — Print opens the full-page PDF with each product&rsquo;s spec sheet
-                after the quote.
-              </p>
-            )}
+            {!pdfPreview && <PrintPaperToggle value={paper} onChange={setPaper} />}
             <div className="ml-auto flex flex-1 gap-2">
               <button
-                onClick={() =>
-                  quote && (paper === "full" || includeSpecSheets)
-                    ? window.open(`/api/quotes/${quote.id}/pdf${includeSpecSheets ? "?specs=1" : ""}`, "_blank", "noopener")
-                    : window.print()
-                }
-                disabled={!quote}
+                onClick={printOrSave}
+                disabled={!quote || (pdfPreview && pdfLoading)}
                 className="btn-secondary flex-1"
               >
                 Print / Save as PDF
