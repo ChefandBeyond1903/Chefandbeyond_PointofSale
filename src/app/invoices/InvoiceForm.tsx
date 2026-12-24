@@ -11,6 +11,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { PercentInput } from "@/components/PercentInput";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
 import { WebsiteAddModal } from "@/components/WebsiteAddModal";
+import { WebsiteHitList } from "@/components/WebsiteHitList";
 import { ReceiptModal } from "@/components/ReceiptModal";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
 import { PaymentMethodSelect, usePaymentMethods } from "@/components/PaymentMethodPicker";
@@ -168,7 +169,7 @@ export function InvoiceForm({
 
   const [lines, setLines] = useState<Line[]>([blankLine(), blankLine(), blankLine()]);
   const [quickAddRowKey, setQuickAddRowKey] = useState<string | null>(null);
-  const [webAddRowKey, setWebAddRowKey] = useState<string | null>(null);
+  const [webAdd, setWebAdd] = useState<{ rowKey: string; query: string } | null>(null);
 
   const [shippingCents, setShippingCents] = useState(0);
   // Card-processing surcharge, as a % of the total — not taxed, added on
@@ -1205,6 +1206,7 @@ export function InvoiceForm({
                           products={products}
                           onText={(t) => onModelPick(row.key, t)}
                           onSelect={(p) => onProductSelect(row.key, p)}
+                          onWebsite={(query) => setWebAdd({ rowKey: row.key, query })}
                         />
                       </td>
                       <td className="py-1 pr-2">
@@ -1214,7 +1216,7 @@ export function InvoiceForm({
                           onText={(t) => onProductPick(row.key, t)}
                           onSelect={(p) => onProductSelect(row.key, p)}
                           onAddNew={() => setQuickAddRowKey(row.key)}
-                          onWebsite={() => setWebAddRowKey(row.key)}
+                          onWebsite={(query) => setWebAdd({ rowKey: row.key, query })}
                         />
                         {!!row.productId &&
                           tracksSerials(rowProduct?.category?.name) &&
@@ -1611,13 +1613,13 @@ export function InvoiceForm({
         </div>
       </div>
 
-      {webAddRowKey &&
+      {webAdd &&
         (() => {
-          const rowKey = webAddRowKey;
+          const rowKey = webAdd.rowKey;
           return (
             <WebsiteAddModal
-              query={lines.find((r) => r.key === rowKey)?.productName ?? ""}
-              onClose={() => setWebAddRowKey(null)}
+              query={webAdd.query}
+              onClose={() => setWebAdd(null)}
               onAdded={(product: Product) => {
                 const lite: ProductLite = {
                   id: product.id,
@@ -1631,7 +1633,7 @@ export function InvoiceForm({
                 };
                 setProducts((cur) => [...cur, lite]);
                 onProductSelect(rowKey, lite);
-                setWebAddRowKey(null);
+                setWebAdd(null);
               }}
             />
           );
@@ -1711,7 +1713,7 @@ function ProductPicker({
   onText: (text: string) => void;
   onSelect: (p: ProductLite) => void;
   onAddNew?: () => void;
-  onWebsite?: () => void;
+  onWebsite?: (query: string) => void;
   placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -1797,16 +1799,13 @@ function ProductPicker({
             </button>
           ))}
           {showWebsite && (
-            <button
-              type="button"
-              onClick={() => {
-                onWebsite?.();
+            <WebsiteHitList
+              query={value}
+              onPick={(sku) => {
+                onWebsite?.(sku);
                 setOpen(false);
               }}
-              className="block w-full border-t border-zinc-100 px-3 py-1.5 text-left font-medium text-indigo-600 hover:bg-indigo-50"
-            >
-              {`🔍 Search chefandbeyond.com for “${value.trim()}”`}
-            </button>
+            />
           )}
           {showAddNew && (
             <button

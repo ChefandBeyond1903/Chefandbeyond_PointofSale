@@ -11,6 +11,7 @@ import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
 import { QuoteStatusPill } from "@/components/QuoteStatusPill";
 import { MoneyInput } from "@/components/MoneyInput";
 import { WebsiteAddModal } from "@/components/WebsiteAddModal";
+import { WebsiteHitList } from "@/components/WebsiteHitList";
 import { phoneDigits, formatPhone } from "@/lib/phone";
 import type { Company, Customer, QuoteDetail } from "@/lib/types";
 
@@ -67,7 +68,7 @@ export function QuoteModal({
   const [editItems, setEditItems] = useState<EditLine[]>([]);
   const [itemsTouched, setItemsTouched] = useState(false);
   const [itemMenuIdx, setItemMenuIdx] = useState<number | null>(null);
-  const [webAddIdx, setWebAddIdx] = useState<number | null>(null);
+  const [webAdd, setWebAdd] = useState<{ idx: number; query: string } | null>(null);
 
   // Bill-to editing: search an existing customer, or type a new one.
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -628,29 +629,23 @@ export function QuoteModal({
                                 </button>
                               </li>
                             ))}
-                          <li className="border-t border-zinc-100">
-                              <button
-                                type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  setWebAddIdx(idx);
-                                }}
-                                className="block w-full px-3 py-1.5 text-left font-medium text-indigo-600 hover:bg-indigo-50"
-                              >
-                                {`🔍 Search chefandbeyond.com for “${it.name.trim()}”`}
-                              </button>
+                            <li>
+                              <WebsiteHitList
+                                query={it.name}
+                                onPick={(sku) => setWebAdd({ idx, query: sku })}
+                              />
                             </li>
                           </ul>
                         )}
-                          {webAddIdx === idx && (
+                          {webAdd?.idx === idx && (
                             <WebsiteAddModal
-                              query={it.name}
-                              onClose={() => setWebAddIdx(null)}
+                              query={webAdd.query}
+                              onClose={() => setWebAdd(null)}
                               onAdded={(product) => {
                                 const lite = { id: product.id, name: product.name, sku: product.sku, priceCents: product.priceCents };
                                 setProducts((cur) => [...cur, lite]);
                                 replaceItemProduct(idx, lite);
-                                setWebAddIdx(null);
+                                setWebAdd(null);
                               }}
                             />
                           )}
