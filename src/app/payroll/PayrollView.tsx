@@ -27,7 +27,7 @@ export function PayrollView() {
   }, []);
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 p-4">
+    <div className="w-full flex-1 p-4">
       <h1 className="mb-3 text-xl font-semibold">Payroll</h1>
       <div className="no-print mb-4 flex flex-wrap gap-1 border-b border-zinc-200">
         {TABS.map((t) => (

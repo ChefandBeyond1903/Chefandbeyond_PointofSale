@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <EscapeToClose />
         <ResponsiveTables />
         {user && <Nav user={user} />}
-        <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col">{children}</main>
+        <main className="flex w-full flex-1 flex-col">{children}</main>
       </body>
     </html>
   );

@@ -1678,7 +1678,7 @@ export function InvoiceForm({
       )}
 
       <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 p-3 backdrop-blur">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-2 px-1">
           {!saved ? (
             <>
               <button onClick={save} disabled={saving || storeMissing} className="btn-secondary">

@@ -303,7 +303,7 @@ export function Nav({ user }: { user: SessionUser }) {
         )}
 
         {/* Desktop bar: five workflow groups. */}
-        <div className="mx-auto hidden w-full max-w-[1600px] flex-col px-4 lg:flex">
+        <div className="hidden w-full flex-col px-4 lg:flex">
           <div className="flex h-14 items-center gap-1">
             <span className="mr-4 flex shrink-0 items-center gap-2 font-semibold tracking-tight">
               <span className="grid h-7 w-7 place-items-center rounded-md bg-indigo-600 text-xs font-bold text-white">

@@ -424,7 +424,7 @@ function AgreementForm({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-50">
-      <div className="mx-auto max-w-4xl p-4">
+      <div className="w-full p-4">
         <div className="mb-4 flex items-center gap-3">
           <h2 className="text-xl font-semibold">New consignment</h2>
           <button onClick={onClose} className="btn-secondary ml-auto">
@@ -648,7 +648,7 @@ function DetailModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-zinc-50">
-      <div className="mx-auto max-w-4xl p-4">
+      <div className="w-full p-4">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-semibold">
             CON-{d.number} · {d.consignor.name}

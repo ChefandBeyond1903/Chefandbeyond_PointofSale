@@ -308,7 +308,7 @@ export function ReorderView({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 p-4">
+    <div className="w-full flex-1 p-4">
       <div className="mb-3">
         <h1 className="text-xl font-semibold">Reorder</h1>
         <p className="text-sm text-zinc-500">

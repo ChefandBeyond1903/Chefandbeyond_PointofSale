@@ -376,7 +376,7 @@ export function QuoteModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-zinc-50">
-      <div className="mx-auto min-h-full w-full max-w-5xl bg-white p-3 sm:p-8">
+      <div className="min-h-full w-full bg-white p-3 sm:p-8">
         {!detail || !quote ? (
           <p className="text-sm text-zinc-500">{err ?? "Loading quote…"}</p>
         ) : (
@@ -789,7 +789,7 @@ export function QuoteModal({
               </p>
             )}
 
-            <div className="mx-auto max-w-3xl overflow-x-auto rounded-md border border-zinc-200 bg-white p-2 shadow-sm sm:p-8">
+            <div className="overflow-x-auto rounded-md border border-zinc-200 bg-white p-2 shadow-sm sm:p-8">
               <FullInvoice sale={null} quote={quote} company={company} finePrint={QUOTE_FINE_PRINT} />
             </div>
             <p className="mt-2 text-xs text-zinc-400">
