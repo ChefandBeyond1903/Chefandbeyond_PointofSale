@@ -12,6 +12,7 @@ import type { Company, Quote, Sale } from "@/lib/types";
 import { invoiceParties, type PartyBlock } from "@/lib/invoiceParties";
 
 import { INVOICE_FINE_PRINT } from "@/lib/invoiceFinePrint";
+import { QuoteTerms } from "@/components/QuoteTerms";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
 import { modelFromSku } from "@/lib/modelNumber";
 
@@ -354,6 +355,7 @@ export function FullInvoice({
         </div>
       )}
       <p className="mt-4 font-bold text-[#3d8b2f]">{isQuote ? "Thank you for your interest!" : "Thank you for your business!"}</p>
+      {isQuote && <QuoteTerms />}
     </div>
   );
 }

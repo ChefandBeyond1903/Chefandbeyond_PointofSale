@@ -1,5 +1,6 @@
 import { formatBps, formatMoney } from "@/lib/money";
 import { INVOICE_FINE_PRINT } from "@/lib/invoiceFinePrint";
+import { QUOTE_TERMS, QUOTE_TERMS_TITLE } from "@/lib/quoteTerms";
 import { modelFromSku } from "@/lib/modelNumber";
 
 export type EmailSale = {
@@ -215,7 +216,20 @@ ${savedLine}
 ${legalLines.map(esc).join("<br>")}
 </div>
 <div style="padding:14px 32px 28px;font-size:10.5px;line-height:1.45;color:#9aa1ad;">${esc(quote?.finePrint ?? INVOICE_FINE_PRINT)}</div>
+${isQuote ? quoteTermsHtml() : ""}
 </div>
 <p style="text-align:center;font-size:11px;color:#9aa1ad;margin:14px 0 0;">${esc(company?.name || storeName)}</p>
 </div></body></html>`;
+}
+
+/** The quote's terms & conditions, as fine print under the email. */
+function quoteTermsHtml(): string {
+  const p = (t: string, style = "") => `<p style="margin:0 0 3px;${style}">${esc(t)}</p>`;
+  const sections = QUOTE_TERMS.map(
+    (s) =>
+      p(s.heading, "font-weight:700;margin-top:8px;") +
+      (s.bullets ?? []).map((b) => p(`· ${b}`)).join("") +
+      (s.paragraphs ?? []).map((t) => p(t)).join(""),
+  ).join("");
+  return `<div style="padding:0 32px 28px;font-size:9px;line-height:1.4;color:#6b7280;">${p(QUOTE_TERMS_TITLE, "font-weight:700;")}${sections}</div>`;
 }

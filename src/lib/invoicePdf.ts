@@ -11,6 +11,7 @@ import {
   type EmailSale,
 } from "@/lib/invoiceEmail";
 import { modelFromSku } from "@/lib/modelNumber";
+import { QUOTE_TERMS, QUOTE_TERMS_TITLE } from "@/lib/quoteTerms";
 
 const RED = rgb(61 / 255, 139 / 255, 47 / 255); // logo green (name kept from the old red design)
 const GREEN = rgb(0.239, 0.545, 0.184);
@@ -93,7 +94,7 @@ export async function buildInvoicePdf(
     y = H - 44;
     if (first) return;
     page.drawRectangle({ x: 0, y: H - 10, width: W, height: 10, color: RED });
-    text(`Invoice ${invoiceLabel(sale)} (continued)`, M, 10, bold, GRAY);
+    text(`${isQuote ? "Quote" : "Invoice"} ${invoiceLabel(sale)} (continued)`, M, 10, bold, GRAY);
     y -= 26;
   };
   const ensure = (needed: number) => {
@@ -286,6 +287,31 @@ export async function buildInvoicePdf(
   y = Math.min(y, totalsEnd) - 14;
   ensure(16);
   text(isQuote ? "Thank you for your interest!" : "Thank you for your business!", M, 10, bold, RED);
+
+  // Terms & conditions in fine print across the full width; runs onto more
+  // pages if it needs to.
+  if (isQuote) {
+    const block = (t: string, f: PDFFont, size: number, indent = 0) => {
+      for (const w of wrap(t, f, size, right - M - indent)) {
+        ensure(size + 2);
+        text(w, M + indent, size, f, INK);
+        y -= size + 2;
+      }
+    };
+    y -= 22;
+    ensure(40);
+    block(QUOTE_TERMS_TITLE, bold, 8);
+    for (const s of QUOTE_TERMS) {
+      y -= 4;
+      ensure(24); // keep a heading with its first line
+      block(s.heading, bold, 7);
+      for (const b of s.bullets ?? []) block(`· ${b}`, font, 6.5, 6);
+      for (const p of s.paragraphs ?? []) {
+        block(p, font, 6.5);
+        y -= 2;
+      }
+    }
+  }
 
   return pdf.save();
 }

@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { formatBps, formatMoney } from "@/lib/money";
 import { PrintPaperToggle, usePrintPaper } from "@/components/PrintPaperToggle";
 import { PdfPages } from "@/components/PdfPages";
+import { QuoteTerms } from "@/components/QuoteTerms";
 import type { Company, Quote } from "@/lib/types";
 import { FullInvoice } from "@/components/ReceiptModal";
 
@@ -197,6 +198,7 @@ export function QuoteReceiptModal({
               })()}
               <hr className="my-2 border-dashed" />
               <p className="text-[10px] leading-snug text-zinc-500">{QUOTE_FINE_PRINT}</p>
+              <QuoteTerms />
               </>
               )}
             </div>
