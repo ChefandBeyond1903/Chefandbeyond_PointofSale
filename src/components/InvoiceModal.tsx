@@ -686,17 +686,17 @@ export function InvoiceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overscroll-contain bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center overscroll-contain bg-black/40 sm:p-4" onClick={onClose}>
       <div
-        className="card max-h-[90dvh] w-full max-w-2xl overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:p-6"
+        className="card h-dvh w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-none p-3 sm:h-auto sm:max-h-[90dvh] sm:max-w-2xl sm:rounded-lg sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         {!detail || !sale ? (
           <p className="text-sm text-zinc-500">{err ?? "Loading invoice…"}</p>
         ) : (
           <>
-            <div className="mb-4 flex items-start justify-between">
-              <div>
+            <div className="relative mb-4 flex flex-col gap-3">
+              <div className="min-w-0 pr-10 [overflow-wrap:anywhere]">
                 <h2 className="text-lg font-semibold">
                   {sale.websiteOrderNumber ? (
                     <>
@@ -771,7 +771,7 @@ export function InvoiceModal({
                   </p>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {canManage && (
                   <>
                     <button onClick={() => openEdit(true)} className="btn-secondary px-3 py-1 text-sm">
@@ -817,7 +817,11 @@ export function InvoiceModal({
                     Delete
                   </button>
                 )}
-                <button onClick={onClose} className="btn-ghost px-2 py-1 text-sm">
+                <button
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="btn-ghost absolute right-0 top-0 px-3 py-1 text-sm"
+                >
                   ✕
                 </button>
               </div>
@@ -1579,14 +1583,14 @@ export function InvoiceModal({
             )}
 
             <div>
-            <table className="w-full table-fixed text-sm">
+            <table data-no-stack className="w-full table-fixed text-xs sm:text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-zinc-400">
                 <tr>
                   <th className="w-8 py-1.5">Qty</th>
                   <th className="py-1.5">Item</th>
                   <th className="hidden py-1.5 sm:table-cell sm:w-28">Vendor</th>
-                  <th className="w-20 py-1.5 text-right sm:w-24">Unit</th>
-                  <th className="w-20 py-1.5 text-right sm:w-24">Line</th>
+                  <th className="w-[4.5rem] py-1.5 text-right sm:w-24">Unit</th>
+                  <th className="w-[4.5rem] py-1.5 text-right sm:w-24">Line</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
@@ -1611,7 +1615,7 @@ export function InvoiceModal({
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="text-sm">
+              <tfoot>
                 <tr>
                   <td colSpan={3} className="py-1 text-right text-zinc-500">
                     Subtotal
