@@ -10,8 +10,11 @@ import { useEffect, useState } from "react";
 export function PdfPages({
   url,
   onReady,
+  onData,
 }: {
   url: string;
+  /** Receives the PDF itself as soon as it has downloaded. */
+  onData?: (pdf: Blob) => void;
   /** Called once every page is on screen (safe to print). */
   onReady: () => void;
 }) {
@@ -28,6 +31,8 @@ export function PdfPages({
         if (!res.ok) throw new Error(`the server answered ${res.status}`);
         const data = new Uint8Array(await res.arrayBuffer());
         if (!alive) return;
+        // Copied first: pdf.js takes ownership of the bytes it is given.
+        onData?.(new Blob([data.slice()], { type: "application/pdf" }));
         setMissing(res.headers.get("x-specsheets-missing") ?? "");
 
         // The "legacy" build also runs on older iPhones and iPads.
@@ -73,7 +78,7 @@ export function PdfPages({
       alive = false;
       ctl.abort();
     };
-  }, [url, onReady]);
+  }, [url, onReady, onData]);
 
   return (
     <>

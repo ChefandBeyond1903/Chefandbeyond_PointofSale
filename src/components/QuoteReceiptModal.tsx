@@ -47,13 +47,49 @@ export function QuoteReceiptModal({
   const pdfPreview = includeSpecSheets && !!quote;
   const [pdfReady, setPdfReady] = useState(false);
   const onPdfReady = useCallback(() => setPdfReady(true), []);
+  // iPhones and iPads often ignore a web page's print command (always when the
+  // app is opened from the Home Screen), so there the PDF file is handed to the
+  // share menu, which has Print and Save to Files.
+  const [isApple] = useState(
+    () =>
+      typeof navigator !== "undefined" &&
+      (/iP(hone|ad|od)/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) &&
+      typeof navigator.share === "function",
+  );
+  // Downloaded ahead of the tap: the share menu only opens straight from one.
+  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [pdfError, setPdfError] = useState(false);
   const pdfUrl = quote ? `/api/quotes/${quote.id}/pdf${includeSpecSheets ? "?specs=1" : ""}` : "";
 
   function printOrSave() {
     if (!quote) return;
-    if (!pdfPreview && paper === "full") window.open(pdfUrl, "_blank", "noopener");
+    if (isApple && pdfBlob) {
+      const file = new File([pdfBlob], `Quote-Q-${quote.number}.pdf`, { type: "application/pdf" });
+      navigator.share({ files: [file] }).catch((err: unknown) => {
+        // Closing the share menu is not a failure.
+        if (!(err instanceof Error && err.name === "AbortError")) window.open(pdfUrl, "_blank", "noopener");
+      });
+      return;
+    }
+    // Phones and tablets print the preview itself; computers open the PDF.
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    if (!pdfPreview && paper === "full" && !touch) window.open(pdfUrl, "_blank", "noopener");
     else window.print();
   }
+
+  // With spec sheets on, the preview below downloads the file instead.
+  useEffect(() => {
+    if (!isApple || pdfPreview || !pdfUrl) return;
+    let alive = true;
+    fetch(pdfUrl)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => alive && setPdfBlob(b))
+      .catch(() => alive && setPdfError(true));
+    return () => {
+      alive = false;
+    };
+  }, [isApple, pdfPreview, pdfUrl]);
 
   useEffect(() => {
     if (quoteProp || !quoteId) return;
@@ -98,7 +134,7 @@ export function QuoteReceiptModal({
           {!quote ? (
             <p className="py-8 text-center text-sm text-zinc-500">{error ?? "Loading quote…"}</p>
           ) : pdfPreview ? (
-            <PdfPages url={pdfUrl} onReady={onPdfReady} />
+            <PdfPages url={pdfUrl} onReady={onPdfReady} onData={setPdfBlob} />
           ) : (
             <div
               id="receipt"
@@ -205,14 +241,21 @@ export function QuoteReceiptModal({
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            {!pdfPreview && <PrintPaperToggle value={paper} onChange={setPaper} />}
+            {!pdfPreview && !isApple && <PrintPaperToggle value={paper} onChange={setPaper} />}
+            {isApple && (
+              <p className="basis-full text-xs text-zinc-500">
+                {pdfError
+                  ? "Couldn't prepare the PDF — close this and try again."
+                  : "In the menu that opens, choose Print (or Save to Files)."}
+              </p>
+            )}
             <div className="ml-auto flex flex-1 gap-2">
               <button
                 onClick={printOrSave}
-                disabled={!quote || (pdfPreview && !pdfReady)}
+                disabled={!quote || (isApple ? !pdfBlob : pdfPreview && !pdfReady)}
                 className="btn-secondary flex-1"
               >
-                Print / Save as PDF
+                {isApple && !pdfBlob && quote ? "Preparing PDF…" : "Print / Save as PDF"}
               </button>
               {pdfPreview && (
                 // The file itself — on a phone this is how to save or share it.
