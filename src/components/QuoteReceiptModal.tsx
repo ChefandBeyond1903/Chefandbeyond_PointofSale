@@ -26,12 +26,15 @@ export function QuoteReceiptModal({
   company: companyProp,
   onClose,
   closeLabel = "Close",
+  includeSpecSheets = false,
 }: {
   quote?: Quote;
   quoteId?: string;
   company?: Company | null;
   onClose: () => void;
   closeLabel?: string;
+  /** Append each item's spec sheet to the full-page PDF. */
+  includeSpecSheets?: boolean;
 }) {
   const [quote, setQuote] = useState<Quote | null>(quoteProp ?? null);
   const [company, setCompany] = useState<Company | null>(companyProp ?? null);
@@ -190,7 +193,7 @@ export function QuoteReceiptModal({
               <button
                 onClick={() =>
                   quote && paper === "full"
-                    ? window.open(`/api/quotes/${quote.id}/pdf`, "_blank", "noopener")
+                    ? window.open(`/api/quotes/${quote.id}/pdf${includeSpecSheets ? "?specs=1" : ""}`, "_blank", "noopener")
                     : window.print()
                 }
                 disabled={!quote}

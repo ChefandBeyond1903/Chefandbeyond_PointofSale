@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { appendSpecSheets, fetchSpecSheets } from "@/lib/specSheets";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
 import { requireScopedUser, scopeStoreId } from "@/lib/scope";
@@ -10,7 +11,8 @@ import { quoteAsEmailSale, quoteValidUntil } from "@/lib/quoteAsEmailSale";
 type Params = { params: Promise<{ id: string }> };
 
 // The quote as a PDF (same file that is attached to the quote email).
-export async function GET(_req: NextRequest, { params }: Params) {
+// ?specs=1 appends each item's spec sheet (from chefandbeyond.com) after the quote.
+export async function GET(req: NextRequest, { params }: Params) {
   try {
     const actor = await requireScopedUser();
     const { id } = await params;
@@ -29,8 +31,27 @@ export async function GET(_req: NextRequest, { params }: Params) {
       validUntil: quoteValidUntil(quote.createdAt),
       finePrint: QUOTE_FINE_PRINT,
     });
-    return new NextResponse(Buffer.from(pdf), {
+    const wantSpecs = req.nextUrl.searchParams.get("specs") === "1";
+    let body: Uint8Array = pdf;
+    let missing: string[] = [];
+    if (wantSpecs) {
+      const r = await fetchSpecSheets(quote.items.map((i) => i.skuSnapshot));
+      missing = r.missing;
+      body = await appendSpecSheets(pdf, r.sheets);
+    }
+    // Spec sheets can push the file past the platform's 4.5MB buffered-response
+    // limit, so a combined file is streamed out instead.
+    const payload: BodyInit = wantSpecs
+      ? new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(body);
+            controller.close();
+          },
+        })
+      : Buffer.from(body);
+    return new NextResponse(payload, {
       headers: {
+        ...(missing.length ? { "x-specsheets-missing": missing.join(",").slice(0, 500) } : {}),
         "content-type": "application/pdf",
         "content-disposition": `inline; filename="Quote-Q-${quote.number}.pdf"`,
         "cache-control": "private, no-store",

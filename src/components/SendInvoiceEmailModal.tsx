@@ -11,6 +11,7 @@ export function SendInvoiceEmailModal({
   defaultTo = "",
   onClose,
   kind = "invoice",
+  specSheets = false,
 }: {
   /** The sale's id — or the quote's id when kind is "quote". */
   saleId: string;
@@ -18,6 +19,8 @@ export function SendInvoiceEmailModal({
   defaultTo?: string;
   onClose: () => void;
   kind?: "invoice" | "quote";
+  /** Quote only: append each item's spec sheet from chefandbeyond.com. */
+  specSheets?: boolean;
 }) {
   const endpoint = kind === "quote" ? `/api/quotes/${saleId}/email` : `/api/sales/${saleId}/email`;
   const [to, setTo] = useState(defaultTo);
@@ -26,6 +29,7 @@ export function SendInvoiceEmailModal({
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [specNote, setSpecNote] = useState<string | null>(null);
 
   useEffect(() => {
     api<{ configured: boolean }>(endpoint)
@@ -37,10 +41,26 @@ export function SendInvoiceEmailModal({
     setError(null);
     setSending(true);
     try {
-      await api(endpoint, {
+      const res = await api<{
+        specSheets?: { included: number; missing: string[]; asLinks: boolean };
+      }>(endpoint, {
         method: "POST",
-        body: JSON.stringify({ to: to.trim(), message: message.trim() || undefined }),
+        body: JSON.stringify({
+          to: to.trim(),
+          message: message.trim() || undefined,
+          ...(kind === "quote" && specSheets ? { specSheets: true } : {}),
+        }),
       });
+      const sp = res.specSheets;
+      if (sp) {
+        const parts = [
+          sp.included
+            ? `${sp.included} spec sheet${sp.included === 1 ? "" : "s"} ${sp.asLinks ? "sent as links (too large to attach)" : "attached"}.`
+            : "No spec sheets were found for these items.",
+        ];
+        if (sp.included && sp.missing.length) parts.push(`No spec sheet found for: ${sp.missing.join(", ")}.`);
+        setSpecNote(parts.join(" "));
+      }
       setSent(true);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not send the email");
@@ -64,6 +84,7 @@ export function SendInvoiceEmailModal({
             <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
               ✓ Sent to {to.trim()}.
             </p>
+            {specNote && <p className="mt-2 text-xs text-zinc-600">{specNote}</p>}
             <button onClick={onClose} className="btn-primary mt-4 w-full">
               Done
             </button>

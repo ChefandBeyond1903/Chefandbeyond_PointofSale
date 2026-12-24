@@ -50,6 +50,8 @@ export function QuoteModal({
   useLockBodyScroll();
   const [printing, setPrinting] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  // Append each item's spec sheet (from chefandbeyond.com) when printing / emailing.
+  const [withSpecs, setWithSpecs] = useState(false);
   const [company, setCompany] = useState<Company | null>(null);
   useEffect(() => {
     api<{ company: Company }>("/api/company")
@@ -418,6 +420,17 @@ export function QuoteModal({
                     </button>
                   </>
                 )}
+                <label
+                  className="flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-zinc-200 px-2 py-1 text-sm"
+                  title="Adds each product's spec sheet (from chefandbeyond.com) as pages after the quote — for the full-page PDF and email"
+                >
+                  <input
+                    type="checkbox"
+                    checked={withSpecs}
+                    onChange={(e) => setWithSpecs(e.target.checked)}
+                  />
+                  Add spec sheets
+                </label>
                 <button
                   onClick={() => setPrinting(true)}
                   className="btn-secondary px-3 py-1 text-sm"
@@ -798,12 +811,17 @@ export function QuoteModal({
       )}
 
       {printing && quote && (
-        <QuoteReceiptModal quote={quote} onClose={() => setPrinting(false)} />
+        <QuoteReceiptModal
+          quote={quote}
+          includeSpecSheets={withSpecs}
+          onClose={() => setPrinting(false)}
+        />
       )}
 
       {emailing && quote && (
         <SendInvoiceEmailModal
           kind="quote"
+          specSheets={withSpecs}
           saleId={quote.id}
           label={`Q-${quote.number}`}
           defaultTo={quote.customerEmailSnapshot ?? ""}

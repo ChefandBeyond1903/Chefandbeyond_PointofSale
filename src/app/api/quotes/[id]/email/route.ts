@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/auth";
 import { requireScopedUser, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
+import { appendSpecSheets, fetchSpecSheets } from "@/lib/specSheets";
 import { sendBrevoEmail, brevoConfigured } from "@/lib/brevo";
 import { buildInvoiceEmailHtml } from "@/lib/invoiceEmail";
 import { buildInvoicePdf } from "@/lib/invoicePdf";
@@ -15,7 +16,12 @@ type Params = { params: Promise<{ id: string }> };
 const bodySchema = z.object({
   to: z.string().trim().email("Enter a valid email address"),
   message: z.string().trim().max(2000).optional(),
+  // Append each item's spec sheet (from chefandbeyond.com) after the quote.
+  specSheets: z.boolean().optional(),
 });
+
+// Mail providers cap total attachment size; past this the spec sheets go as links.
+const MAX_ATTACH_BYTES = 3_500_000;
 
 // Whether outgoing email is set up — lets the UI say so before anyone tries.
 export async function GET() {
@@ -32,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const actor = await requireScopedUser();
     const { id } = await params;
-    const { to, message } = bodySchema.parse(await req.json());
+    const { to, message, specSheets } = bodySchema.parse(await req.json());
 
     const quote = await prisma.quote.findUnique({
       where: { id },
@@ -51,6 +57,23 @@ export async function POST(req: NextRequest, { params }: Params) {
     const sale = quoteAsEmailSale(quote);
     const opts = { validUntil: quoteValidUntil(quote.createdAt), finePrint: QUOTE_FINE_PRINT };
 
+    let pdf: Uint8Array = await buildInvoicePdf(sale, company, opts);
+    let specInfo: { included: number; missing: string[]; asLinks: boolean } | undefined;
+    let emailMessage = message;
+    if (specSheets) {
+      const r = await fetchSpecSheets(quote.items.map((i) => i.skuSnapshot));
+      const merged = await appendSpecSheets(pdf, r.sheets);
+      const asLinks = merged.length > MAX_ATTACH_BYTES && r.sheets.length > 0;
+      if (asLinks) {
+        // Too big to attach — keep the quote PDF small and link each spec sheet.
+        const links = r.sheets.map((s) => `${s.sku}: ${s.url}`).join("\n");
+        emailMessage = [message, "Spec sheets:", links].filter(Boolean).join("\n\n");
+      } else {
+        pdf = merged;
+      }
+      specInfo = { included: r.sheets.length, missing: r.missing, asLinks };
+    }
+
     await sendBrevoEmail({
       to: [to],
       bcc: ["sales@chefandbeyond.com"],
@@ -58,19 +81,19 @@ export async function POST(req: NextRequest, { params }: Params) {
       html: buildInvoiceEmailHtml({
         sale,
         company,
-        message,
+        message: emailMessage,
         logoUrl: `${req.nextUrl.origin}/logo-email.png`,
         quote: opts,
       }),
       attachments: [
         {
           name: `Quote-Q-${quote.number}.pdf`,
-          contentBase64: Buffer.from(await buildInvoicePdf(sale, company, opts)).toString("base64"),
+          contentBase64: Buffer.from(pdf).toString("base64"),
         },
       ],
       replyTo,
     });
-    return ok({ sent: true });
+    return ok({ sent: true, specSheets: specInfo });
   } catch (err) {
     return toErrorResponse(err);
   }
