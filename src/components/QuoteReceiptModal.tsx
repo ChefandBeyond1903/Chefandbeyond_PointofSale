@@ -189,10 +189,16 @@ export function QuoteReceiptModal({
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <PrintPaperToggle value={paper} onChange={setPaper} />
+            {includeSpecSheets && (
+              <p className="basis-full text-xs text-indigo-700">
+                Spec sheets are on — Print opens the full-page PDF with each product&rsquo;s spec sheet
+                after the quote.
+              </p>
+            )}
             <div className="ml-auto flex flex-1 gap-2">
               <button
                 onClick={() =>
-                  quote && paper === "full"
+                  quote && (paper === "full" || includeSpecSheets)
                     ? window.open(`/api/quotes/${quote.id}/pdf${includeSpecSheets ? "?specs=1" : ""}`, "_blank", "noopener")
                     : window.print()
                 }

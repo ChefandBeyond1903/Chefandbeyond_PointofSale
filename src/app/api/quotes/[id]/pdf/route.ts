@@ -39,9 +39,9 @@ export async function GET(req: NextRequest, { params }: Params) {
       missing = r.missing;
       body = await appendSpecSheets(pdf, r.sheets);
     }
-    // Spec sheets can push the file past the platform's 4.5MB buffered-response
-    // limit, so a combined file is streamed out instead.
-    const payload: BodyInit = wantSpecs
+    // A combined file near the platform's 4.5MB buffered-response limit is
+    // streamed out instead; smaller ones are sent normally.
+    const payload: BodyInit = body.length > 4_000_000
       ? new ReadableStream<Uint8Array>({
           start(controller) {
             controller.enqueue(body);
