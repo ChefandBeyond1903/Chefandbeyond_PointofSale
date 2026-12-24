@@ -14,6 +14,7 @@ import { ReceiptModal } from "@/components/ReceiptModal";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
 import { RefundReceiptModal } from "@/components/RefundReceiptModal";
 import { DeliverySignature } from "@/components/DeliverySignature";
+import { WebsiteAddModal } from "@/components/WebsiteAddModal";
 import type { InvoiceDetail, PurchaseOrder, Sale, Vendor } from "@/lib/types";
 
 type Person = { id: string; name: string };
@@ -154,6 +155,7 @@ export function InvoiceModal({
   const [editItems, setEditItems] = useState<EditLine[]>([]);
   const [itemsTouched, setItemsTouched] = useState(false);
   const [itemMenuIdx, setItemMenuIdx] = useState<number | null>(null);
+  const [webAddIdx, setWebAddIdx] = useState<number | null>(null);
 
   function openEdit(withBlank = false) {
     if (!detail) return;
@@ -959,7 +961,7 @@ export function InvoiceModal({
                               )
                             }
                           />
-                          {itemMenuIdx === idx && itemMatches(it.name).length > 0 && (
+                          {itemMenuIdx === idx && it.name.trim().length >= 2 && (
                             <ul className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-zinc-200 bg-white text-sm shadow-lg">
                               {itemMatches(it.name).map((p) => (
                                 <li key={p.id}>
@@ -976,8 +978,39 @@ export function InvoiceModal({
                                   </button>
                                 </li>
                               ))}
+                            <li className="border-t border-zinc-100">
+                                <button
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    setWebAddIdx(idx);
+                                  }}
+                                  className="block w-full px-3 py-1.5 text-left font-medium text-indigo-600 hover:bg-indigo-50"
+                                >
+                                  {`🔍 Search chefandbeyond.com for “${it.name.trim()}”`}
+                                </button>
+                              </li>
                             </ul>
                           )}
+                            {webAddIdx === idx && (
+                              <WebsiteAddModal
+                                query={it.name}
+                                onClose={() => setWebAddIdx(null)}
+                                onAdded={(product) => {
+                                  const lite = {
+        id: product.id,
+        name: product.name,
+        sku: product.sku,
+        priceCents: product.priceCents,
+        umrpCents: product.umrpCents,
+        category: product.category ?? null,
+      };
+                                  setProducts((cur) => [...cur, lite]);
+                                  replaceItemProduct(idx, lite);
+                                  setWebAddIdx(null);
+                                }}
+                              />
+                            )}
                         </div>
                         <div className="mt-1 flex items-center gap-1.5 text-[10px] text-zinc-400">
                           <span className="w-16 text-center">Qty</span>

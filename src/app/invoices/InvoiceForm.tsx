@@ -10,6 +10,7 @@ import { splitSerials, joinSerials, tracksSerials } from "@/lib/serials";
 import { MoneyInput } from "@/components/MoneyInput";
 import { PercentInput } from "@/components/PercentInput";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
+import { WebsiteAddModal } from "@/components/WebsiteAddModal";
 import { ReceiptModal } from "@/components/ReceiptModal";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
 import { PaymentMethodSelect, usePaymentMethods } from "@/components/PaymentMethodPicker";
@@ -167,6 +168,7 @@ export function InvoiceForm({
 
   const [lines, setLines] = useState<Line[]>([blankLine(), blankLine(), blankLine()]);
   const [quickAddRowKey, setQuickAddRowKey] = useState<string | null>(null);
+  const [webAddRowKey, setWebAddRowKey] = useState<string | null>(null);
 
   const [shippingCents, setShippingCents] = useState(0);
   // Card-processing surcharge, as a % of the total — not taxed, added on
@@ -1190,6 +1192,7 @@ export function InvoiceForm({
                           onText={(t) => onProductPick(row.key, t)}
                           onSelect={(p) => onProductSelect(row.key, p)}
                           onAddNew={() => setQuickAddRowKey(row.key)}
+                          onWebsite={() => setWebAddRowKey(row.key)}
                         />
                         {!!row.productId &&
                           tracksSerials(rowProduct?.category?.name) &&
@@ -1587,6 +1590,32 @@ export function InvoiceForm({
         </div>
       </div>
 
+      {webAddRowKey &&
+        (() => {
+          const rowKey = webAddRowKey;
+          return (
+            <WebsiteAddModal
+              query={lines.find((r) => r.key === rowKey)?.productName ?? ""}
+              onClose={() => setWebAddRowKey(null)}
+              onAdded={(product: Product) => {
+                const lite: ProductLite = {
+                  id: product.id,
+                  name: product.name,
+                  sku: product.sku,
+                  priceCents: product.priceCents,
+                  umrpCents: product.umrpCents,
+                  description: product.description ?? null,
+                  vendor: product.vendor ?? "",
+                  category: product.category ?? null,
+                };
+                setProducts((cur) => [...cur, lite]);
+                onProductSelect(rowKey, lite);
+                setWebAddRowKey(null);
+              }}
+            />
+          );
+        })()}
+
       {quickAddRowKey &&
         (() => {
           const rowKey = quickAddRowKey;
@@ -1653,12 +1682,14 @@ function ProductPicker({
   onText,
   onSelect,
   onAddNew,
+  onWebsite,
 }: {
   value: string;
   products: ProductLite[];
   onText: (text: string) => void;
   onSelect: (p: ProductLite) => void;
   onAddNew?: () => void;
+  onWebsite?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<{ left: number; top: number; width: number } | null>(null);
@@ -1678,6 +1709,7 @@ function ProductPicker({
 
   const exactMatch = products.some((p) => p.name.toLowerCase() === value.trim().toLowerCase());
   const showAddNew = !!onAddNew && !!value.trim() && !exactMatch;
+  const showWebsite = !!onWebsite && value.trim().length >= 2;
 
   useEffect(() => {
     if (!open) return;
@@ -1721,7 +1753,7 @@ function ProductPicker({
         }}
         onFocus={() => setOpen(true)}
       />
-      {open && rect && (matches.length > 0 || showAddNew) && (
+      {open && rect && (matches.length > 0 || showAddNew || showWebsite) && (
         <div
           ref={boxRef}
           className="fixed z-50 max-h-64 overflow-auto rounded-md border border-zinc-200 bg-white text-sm shadow-lg"
@@ -1741,6 +1773,18 @@ function ProductPicker({
               <span className="ml-2 text-xs text-zinc-400">{p.sku}</span>
             </button>
           ))}
+          {showWebsite && (
+            <button
+              type="button"
+              onClick={() => {
+                onWebsite?.();
+                setOpen(false);
+              }}
+              className="block w-full border-t border-zinc-100 px-3 py-1.5 text-left font-medium text-indigo-600 hover:bg-indigo-50"
+            >
+              {`🔍 Search chefandbeyond.com for “${value.trim()}”`}
+            </button>
+          )}
           {showAddNew && (
             <button
               type="button"
