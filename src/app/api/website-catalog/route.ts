@@ -13,7 +13,7 @@ import {
 } from "@/lib/websiteCatalog";
 
 // Search chefandbeyond.com for products the POS doesn't carry yet, and add a
-// chosen one to the POS catalog on demand (cost starts at $0, stock at 0).
+// chosen one to the POS catalog on demand (the caller supplies the cost; stock starts at 0).
 
 const MAX_HITS = 12;
 
@@ -43,12 +43,18 @@ export async function GET(req: NextRequest) {
   }
 }
 
-const addSchema = z.object({ slug: z.string().trim().min(1).max(130) });
+const addSchema = z.object({
+  slug: z.string().trim().min(1).max(130),
+  // What the shop pays — the website only knows the selling price.
+  costCents: z.number().int().min(0).default(0),
+  // Optional price override; defaults to the website's price.
+  priceCents: z.number().int().min(0).optional(),
+});
 
 export async function POST(req: NextRequest) {
   try {
     await requireRole("CASHIER", "MANAGER", "ADMIN");
-    const { slug } = addSchema.parse(await req.json());
+    const { slug, costCents, priceCents } = addSchema.parse(await req.json());
     if (!isValidSlug(slug)) throw new HttpError(400, "Invalid product");
 
     // Re-read the product from the website server-side so the stored name,
@@ -93,8 +99,8 @@ export async function POST(req: NextRequest) {
         barcode: null,
         description: site.description,
         modelNumber: modelFromSku(site.sku),
-        priceCents: site.priceCents,
-        costCents: 0,
+        priceCents: priceCents ?? site.priceCents,
+        costCents,
         vendor,
         trackStock: true,
         active: true,

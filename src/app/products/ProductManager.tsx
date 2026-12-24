@@ -12,6 +12,7 @@ import { useSort } from "@/lib/useSort";
 import { SortTh } from "@/components/SortTh";
 import { Pager } from "@/components/Pager";
 import { LabelSheetModal } from "@/components/LabelSheetModal";
+import { WebsiteCatalogResults } from "@/components/WebsiteCatalogResults";
 import { InvoiceModal } from "@/components/InvoiceModal";
 
 const modelOf = (r: { sku: string; modelNumber?: string }) => r.modelNumber || modelFromSku(r.sku);
@@ -661,6 +662,18 @@ export function ProductManager({
 
       {error && !draft && (
         <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+      )}
+
+      {canManage && q.trim().length >= 2 && (
+        <div className="mb-4">
+          <WebsiteCatalogResults
+            query={q}
+            onAdded={(product) => {
+              setQ(product.sku);
+              load();
+            }}
+          />
+        </div>
       )}
 
       {canManage && selected.size > 0 && (

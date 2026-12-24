@@ -11,6 +11,7 @@ import { ManualCardPanel, manualCardAvailable } from "@/components/ManualCardPan
 import { PercentInput } from "@/components/PercentInput";
 import { ReceiptModal } from "@/components/ReceiptModal";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
+import { WebsiteCatalogResults } from "@/components/WebsiteCatalogResults";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { dueDateFromTerms } from "@/lib/terms";
 import { phoneDigits, formatPhone } from "@/lib/phone";
@@ -140,13 +141,6 @@ export default function RegisterPage() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   // Vendor filter — type or pick; narrows search results, or browses a vendor on its own.
   const [activeVendor, setActiveVendor] = useState("");
-  // Products found on chefandbeyond.com that the POS doesn't carry yet.
-  const [webHits, setWebHits] = useState<
-    { slug: string; sku: string; name: string; priceCents: number }[]
-  >([]);
-  const [webLoading, setWebLoading] = useState(false);
-  const [webError, setWebError] = useState("");
-  const [webAdding, setWebAdding] = useState<string | null>(null);
   // Favorite category tiles show by default; the cashier can hide/reshow
   // them with the "Catalog"/"Hide" button.
   const [catalogOpen, setCatalogOpen] = useState(true);
@@ -757,53 +751,6 @@ export default function RegisterPage() {
 
   const isSearching = query.trim().length > 0;
 
-  // Look the search up on chefandbeyond.com too (debounced) so a product the POS
-  // doesn't carry yet can be added on the spot.
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) return;
-    const ctl = new AbortController();
-    const t = setTimeout(async () => {
-      setWebLoading(true);
-      setWebError("");
-      try {
-        const r = await api<{ hits: { slug: string; sku: string; name: string; priceCents: number }[] }>(
-          `/api/website-catalog?q=${encodeURIComponent(q)}`,
-          { signal: ctl.signal },
-        );
-        setWebHits(r.hits);
-      } catch (err) {
-        if (ctl.signal.aborted) return;
-        setWebHits([]);
-        setWebError(err instanceof ApiError ? err.message : "Couldn't search the website");
-      } finally {
-        if (!ctl.signal.aborted) setWebLoading(false);
-      }
-    }, 450);
-    return () => {
-      clearTimeout(t);
-      ctl.abort();
-    };
-  }, [query]);
-
-  async function addFromWebsite(slug: string) {
-    setWebAdding(slug);
-    setWebError("");
-    try {
-      const r = await api<{ product: Product }>("/api/website-catalog", {
-        method: "POST",
-        body: JSON.stringify({ slug }),
-      });
-      addToCart(r.product);
-      setQuery("");
-      loadCatalog();
-      if (allProducts) loadAllProducts();
-    } catch (err) {
-      setWebError(err instanceof ApiError ? err.message : "Could not add that product");
-    } finally {
-      setWebAdding(null);
-    }
-  }
 
   // Vendor names for the dropdown, taken from the full catalog.
   const vendorOptions = useMemo(
@@ -1738,36 +1685,17 @@ export default function RegisterPage() {
                   </button>
                 );
               })}
-              {query.trim().length >= 2 && !searching && (webLoading || webHits.length > 0 || webError) && (
-                <div className="col-span-full mt-1 rounded-lg border border-indigo-200 bg-indigo-50/50 p-3">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                    From chefandbeyond.com — not in your POS yet
-                  </p>
-                  {webLoading && webHits.length === 0 && (
-                    <p className="text-sm text-zinc-500">Searching the website…</p>
-                  )}
-                  {webError && <p className="text-sm text-red-600">{webError}</p>}
-                  <ul className="divide-y divide-indigo-100">
-                    {webHits.map((h) => (
-                      <li key={h.slug} className="flex items-center gap-3 py-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 break-words text-sm font-medium">{h.name}</p>
-                          <p className="break-all text-xs text-zinc-400">{h.sku}</p>
-                        </div>
-                        <span className="shrink-0 text-sm font-semibold text-indigo-600">
-                          {formatMoney(h.priceCents)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => addFromWebsite(h.slug)}
-                          disabled={webAdding !== null}
-                          className="btn-primary h-8 shrink-0 text-xs"
-                        >
-                          {webAdding === h.slug ? "Adding…" : "Add"}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+              {query.trim().length >= 2 && !searching && (
+                <div className="col-span-full">
+                  <WebsiteCatalogResults
+                    query={query}
+                    onAdded={(product) => {
+                      addToCart(product);
+                      setQuery("");
+                      loadCatalog();
+                      if (allProducts) loadAllProducts();
+                    }}
+                  />
                 </div>
               )}
               {filtered.length === 0 && (
