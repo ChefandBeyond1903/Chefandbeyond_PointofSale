@@ -513,3 +513,24 @@ body {
     color: var(--muted);
   }
 }
+
+/* The quote-with-spec-sheets preview: one PDF page image per sheet of paper. */
+@media print {
+  body:has(#receipt) #receipt.receipt-pdf:not(.receipt-full):not(.receipt-thermal) {
+    width: 100%;
+    margin: 0;
+    padding: 0 !important;
+  }
+  body:has(#receipt) #receipt.receipt-pdf img {
+    width: 100%;
+    height: auto;
+    max-height: 100vh;
+    margin: 0;
+    border: none;
+    object-fit: contain;
+    break-inside: avoid;
+  }
+  body:has(#receipt) #receipt.receipt-pdf img + img {
+    break-before: page;
+  }
+}
