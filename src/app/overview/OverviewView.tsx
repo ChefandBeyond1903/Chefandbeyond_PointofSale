@@ -18,6 +18,12 @@ function fmtDateTime(s: string) {
   });
 }
 
+/** "2 invoices · plus $500.00 past due" under a next-7-days figure. */
+function dueNote(count: number, noun: string, past: { count: number; amountCents: number }) {
+  const soon = `${count} ${noun}${count === 1 ? "" : "s"}`;
+  return past.count > 0 ? `${soon} · plus ${formatMoney(past.amountCents)} past due` : soon;
+}
+
 export function OverviewView() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,7 +68,7 @@ export function OverviewView() {
       ) : (
         <div className="space-y-4">
           {/* Headline numbers */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
             <Kpi label="Sales today" value={formatMoney(data.sales.today.grossCents)}
               sub={`${data.sales.today.count} sale${data.sales.today.count === 1 ? "" : "s"}`} />
             <Kpi label="Sales this week" value={formatMoney(data.sales.week.grossCents)}
@@ -74,6 +80,18 @@ export function OverviewView() {
               value={formatMoney(data.month.netProfitCents)}
               sub="after expenses"
               accent
+            />
+            <Kpi
+              label="Open bills · next 7 days"
+              value={formatMoney(data.billsDue.soon.amountCents)}
+              sub={dueNote(data.billsDue.soon.count, "bill", data.billsDue.past)}
+              href="/bills"
+            />
+            <Kpi
+              label="Owed to us · next 7 days"
+              value={formatMoney(data.owedToUs.soon.amountCents)}
+              sub={dueNote(data.owedToUs.soon.count, "invoice", data.owedToUs.past)}
+              href="/invoices?status=OPEN"
             />
           </div>
 
@@ -122,111 +140,6 @@ export function OverviewView() {
                 <Line label="Card processing fees (3%)" value={`(${formatMoney(data.month.cardFeeCents)})`} negative />
                 <Line label="Net profit (month)" value={formatMoney(data.month.netProfitCents)} strong />
               </div>
-            </Card>
-
-            {/* Money owed */}
-            <Card title="Money owed" href="/bills" hrefLabel="Bills">
-              <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
-                <Metric label="Open bills" value={String(data.payables.openBills.count)}
-                  sub={formatMoney(data.payables.openBills.amountCents)} />
-                <Metric label="Overdue bills" value={String(data.payables.overdueBills.count)}
-                  sub={formatMoney(data.payables.overdueBills.amountCents)}
-                  danger={data.payables.overdueBills.count > 0} />
-                <Metric
-                  label="Open POs"
-                  value={String(data.payables.openPurchaseOrders)}
-                  sub={
-                    data.payables.overduePurchaseOrders.count > 0
-                      ? `${data.payables.overduePurchaseOrders.count} overdue`
-                      : undefined
-                  }
-                  danger={data.payables.overduePurchaseOrders.count > 0}
-                />
-              </dl>
-
-              {data.purchaseOrdersDue.length > 0 && (
-                <div className="mt-3 border-t border-zinc-100 pt-2">
-                  <p className="mb-1 text-xs uppercase tracking-wide text-zinc-400">
-                    Purchase orders due
-                  </p>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[420px] text-sm">
-                      <tbody className="divide-y divide-zinc-100">
-                        {data.purchaseOrdersDue.map((p) => (
-                          <tr key={p.id}>
-                            <td className="py-1.5 whitespace-nowrap">
-                              <Link
-                                href={`/purchase-orders/${p.id}`}
-                                className="font-medium text-indigo-600 hover:underline"
-                              >
-                                {p.poNumber}
-                              </Link>
-                              <span className="ml-2 text-zinc-400">{p.vendor}</span>
-                            </td>
-                            <td
-                              className={`py-1.5 text-right whitespace-nowrap ${
-                                p.overdue ? "font-medium text-red-600" : "text-zinc-500"
-                              }`}
-                            >
-                              {formatDateOnly(p.dueDate)}
-                            </td>
-                            <td className="py-1.5 text-right whitespace-nowrap tabular-nums">
-                              {formatMoney(p.totalCents)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </Card>
-
-            {/* Owed to you */}
-            <Card title="Owed to you" href="/invoices?status=OPEN" hrefLabel="Invoices">
-              <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
-                <LinkMetric
-                  href="/invoices?status=OPEN"
-                  label="Balance due"
-                  value={String(data.receivables.unpaidInvoices.count)}
-                  sub={formatMoney(data.receivables.unpaidInvoices.amountCents)}
-                />
-                <LinkMetric
-                  href="/invoices?status=OPEN&overdue=1"
-                  label="Overdue"
-                  value={String(data.receivables.overdueInvoices.count)}
-                  sub={formatMoney(data.receivables.overdueInvoices.amountCents)}
-                  danger={data.receivables.overdueInvoices.count > 0}
-                />
-                <LinkMetric
-                  href="/invoices?status=OPEN"
-                  label="Deposits held"
-                  value={formatMoney(data.receivables.depositsHeldCents)}
-                  sub="customer liability"
-                />
-              </dl>
-            </Card>
-
-            {/* Operations */}
-            <Card title="Operations">
-              <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
-                <LinkMetric href="/" label="Held tickets" value={String(data.operations.heldTickets)} />
-                <LinkMetric href="/inventory" label="Out of stock" value={String(data.operations.outOfStock)}
-                  danger={data.operations.outOfStock > 0} />
-                <LinkMetric href="/products" label="Active products"
-                  value={String(data.operations.activeProducts)}
-                  sub={`${data.operations.totalProducts} total`} />
-              </dl>
-            </Card>
-
-            {/* Directory */}
-            <Card title="Directory">
-              <dl className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4 sm:gap-3">
-                <LinkMetric href="/vendors" label="Vendors" value={String(data.directory.vendors)} />
-                <LinkMetric href="/customers" label="Customers" value={String(data.directory.customers)} />
-                <LinkMetric href="/users" label="Staff" value={String(data.directory.staff)} />
-                <LinkMetric href="/settings" label="Stores" value={String(data.directory.stores)} />
-              </dl>
             </Card>
 
             {/* By store */}
@@ -340,6 +253,31 @@ export function OverviewView() {
               )}
             </Card>
           </div>
+
+          {/* Kept at the very bottom. */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* Operations */}
+            <Card title="Operations">
+              <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
+                <LinkMetric href="/" label="Held tickets" value={String(data.operations.heldTickets)} />
+                <LinkMetric href="/inventory" label="Out of stock" value={String(data.operations.outOfStock)}
+                  danger={data.operations.outOfStock > 0} />
+                <LinkMetric href="/products" label="Active products"
+                  value={String(data.operations.activeProducts)}
+                  sub={`${data.operations.totalProducts} total`} />
+              </dl>
+            </Card>
+
+            {/* Directory */}
+            <Card title="Directory">
+              <dl className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4 sm:gap-3">
+                <LinkMetric href="/vendors" label="Vendors" value={String(data.directory.vendors)} />
+                <LinkMetric href="/customers" label="Customers" value={String(data.directory.customers)} />
+                <LinkMetric href="/users" label="Staff" value={String(data.directory.staff)} />
+                <LinkMetric href="/settings" label="Stores" value={String(data.directory.stores)} />
+              </dl>
+            </Card>
+          </div>
         </div>
       )}
     </div>
@@ -351,14 +289,16 @@ function Kpi({
   value,
   sub,
   accent,
+  href,
 }: {
   label: string;
   value: string;
   sub?: string;
   accent?: boolean;
+  href?: string;
 }) {
-  return (
-    <div className={`card p-3 sm:p-4 ${accent ? "ring-1 ring-indigo-200" : ""}`}>
+  const box = (
+    <div className={`card h-full p-3 sm:p-4 ${accent ? "ring-1 ring-indigo-200" : ""}`}>
       <p className="text-xs uppercase tracking-wide text-zinc-400">{label}</p>
       <p
         className={`mt-1 text-lg font-bold tabular-nums break-words sm:text-xl ${
@@ -369,6 +309,13 @@ function Kpi({
       </p>
       {sub && <p className="text-xs text-zinc-400">{sub}</p>}
     </div>
+  );
+  return href ? (
+    <Link href={href} className="block hover:opacity-80">
+      {box}
+    </Link>
+  ) : (
+    box
   );
 }
 
@@ -427,26 +374,6 @@ function Line({
     <div className={`flex items-center justify-between ${strong ? "font-semibold" : ""}`}>
       <span className="text-zinc-500">{label}</span>
       <span className={negative ? "text-red-600" : ""}>{value}</span>
-    </div>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  sub,
-  danger,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  danger?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-zinc-400">{label}</dt>
-      <dd className={`text-base font-bold sm:text-lg ${danger ? "text-red-600" : ""}`}>{value}</dd>
-      {sub && <dd className="text-xs break-words text-zinc-400">{sub}</dd>}
     </div>
   );
 }

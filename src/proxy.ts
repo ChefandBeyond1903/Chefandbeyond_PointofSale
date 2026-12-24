@@ -76,6 +76,20 @@ export async function proxy(req: NextRequest) {
       url.search = "";
       return NextResponse.redirect(url);
     }
+    // Opening the app (typed address, bookmark, Home Screen icon) starts an
+    // admin on Overview. Clicking Register inside the app is not a fresh
+    // navigation from outside, so it still opens the register.
+    const freshOpen =
+      req.headers.get("sec-fetch-mode") === "navigate" &&
+      req.headers.get("sec-fetch-site") !== "same-origin";
+    if (role === "ADMIN" && pathname === "/" && !req.nextUrl.search && freshOpen) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/overview";
+      const redirect = NextResponse.redirect(url);
+      // Keep any session cookies that were just refreshed.
+      res.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+      return redirect;
+    }
     return res;
   }
 

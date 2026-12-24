@@ -680,6 +680,8 @@ export interface OverviewWindow {
   itemsSold: number;
 }
 
+type OverviewDue = { count: number; amountCents: number };
+
 export interface AdminOverview {
   generatedAt: string;
   sales: { today: OverviewWindow; week: OverviewWindow; month: OverviewWindow };
@@ -696,25 +698,10 @@ export interface AdminOverview {
     /** This month's operating expenses grouped by how they were paid. */
     expensesByPaymentMethod: { method: string; amountCents: number; count: number }[];
   };
-  payables: {
-    openBills: { count: number; amountCents: number };
-    overdueBills: { count: number; amountCents: number };
-    openPurchaseOrders: number;
-    overduePurchaseOrders: { count: number; amountCents: number };
-  };
-  receivables: {
-    unpaidInvoices: { count: number; amountCents: number };
-    overdueInvoices: { count: number; amountCents: number };
-    depositsHeldCents: number;
-  };
-  purchaseOrdersDue: {
-    id: string;
-    poNumber: string;
-    vendor: string;
-    dueDate: string;
-    totalCents: number;
-    overdue: boolean;
-  }[];
+  /** Open vendor bills: due in the next 7 days, and already past due. */
+  billsDue: { soon: OverviewDue; past: OverviewDue };
+  /** Unpaid invoice balances: due in the next 7 days, and already past due. */
+  owedToUs: { soon: OverviewDue; past: OverviewDue };
   operations: {
     heldTickets: number;
     outOfStock: number;

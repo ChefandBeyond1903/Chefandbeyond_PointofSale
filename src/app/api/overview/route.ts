@@ -21,12 +21,6 @@ type Win = { count: number; grossCents: number; profitCents: number; itemsSold: 
 const emptyWin = (): Win => ({ count: 0, grossCents: 0, profitCents: 0, itemsSold: 0 });
 
 // A single snapshot for the admin Overview page. Admin only.
-// "Money owed" only lists a purchase order while the vendor still has to be paid
-// for it: no bill yet, or at least one bill unpaid. Once every bill against it is
-// paid it is settled, even if part of the order is still to be received.
-const NOT_SETTLED_PO = {
-  OR: [{ bills: { none: {} } }, { bills: { some: { status: "OPEN" } } }],
-};
 
 export async function GET() {
   try {
@@ -36,18 +30,23 @@ export async function GET() {
     const startToday = startOfDay(now);
     const startWeek = startOfDay(addDays(now, -now.getDay())); // Sunday
     const startMonth = startOfDay(new Date(now.getFullYear(), now.getMonth(), 1));
+    // Due dates are calendar days; "today" is the business's day in Tennessee.
+    const dueFrom = new Date(
+      `${now.toLocaleDateString("en-CA", { timeZone: "America/Chicago" })}T00:00:00Z`,
+    );
+    const dueTo = addDays(dueFrom, 8); // today and the next 7 days
+    const dueSoon = { gte: dueFrom, lt: dueTo };
+    // No due date means due on receipt, so it counts as already due.
+    const pastDue = [{ dueDate: { lt: dueFrom } }, { dueDate: null }];
 
     const [
       monthSales,
       monthExpenseAgg,
       monthRebateAgg,
-      openBillAgg,
-      overdueBillAgg,
-      openPoCount,
-      overduePoAgg,
-      posDue,
-      unpaidInvoiceAgg,
-      overdueInvoiceAgg,
+      billsSoonAgg,
+      billsPastAgg,
+      owedSoonAgg,
+      owedPastAgg,
       heldCount,
       activeProducts,
       totalProducts,
@@ -98,31 +97,23 @@ export async function GET() {
         })
         // Until the VendorRebate table exists, the month simply shows no rebates.
         .catch(() => ({ _sum: { amountCents: null as number | null } })),
-      prisma.bill.aggregate({ where: { status: "OPEN" }, _sum: { subtotalCents: true }, _count: true }),
       prisma.bill.aggregate({
-        where: { status: "OPEN", dueDate: { lt: now } },
+        where: { status: "OPEN", dueDate: dueSoon },
         _sum: { subtotalCents: true },
         _count: true,
       }),
-      prisma.purchaseOrder.count({ where: { status: { in: ["OPEN", "SENT", "PARTIAL"] } } }),
-      prisma.purchaseOrder.aggregate({
-        where: { status: { in: ["OPEN", "SENT", "PARTIAL"] }, dueDate: { lt: now }, ...NOT_SETTLED_PO },
+      prisma.bill.aggregate({
+        where: { status: "OPEN", OR: pastDue },
         _sum: { subtotalCents: true },
         _count: true,
-      }),
-      prisma.purchaseOrder.findMany({
-        where: { status: { in: ["OPEN", "SENT", "PARTIAL"] }, dueDate: { not: null }, ...NOT_SETTLED_PO },
-        orderBy: { dueDate: "asc" },
-        take: 6,
-        select: { id: true, poNumber: true, vendor: true, dueDate: true, subtotalCents: true },
       }),
       prisma.sale.aggregate({
-        where: { status: "INVOICED" },
+        where: { status: "INVOICED", dueDate: dueSoon },
         _sum: { totalCents: true, amountPaidCents: true },
         _count: true,
       }),
       prisma.sale.aggregate({
-        where: { status: "INVOICED", dueDate: { lt: now } },
+        where: { status: "INVOICED", OR: pastDue },
         _sum: { totalCents: true, amountPaidCents: true },
         _count: true,
       }),
@@ -297,45 +288,23 @@ export async function GET() {
           }))
           .sort((a, b) => b.amountCents - a.amountCents),
       },
-      payables: {
-        openBills: {
-          count: openBillAgg._count,
-          amountCents: openBillAgg._sum.subtotalCents ?? 0,
+      billsDue: {
+        soon: { count: billsSoonAgg._count, amountCents: billsSoonAgg._sum.subtotalCents ?? 0 },
+        past: { count: billsPastAgg._count, amountCents: billsPastAgg._sum.subtotalCents ?? 0 },
+      },
+      // Balances still owed to us, net of deposits already taken.
+      owedToUs: {
+        soon: {
+          count: owedSoonAgg._count,
+          amountCents:
+            (owedSoonAgg._sum.totalCents ?? 0) - (owedSoonAgg._sum.amountPaidCents ?? 0),
         },
-        overdueBills: {
-          count: overdueBillAgg._count,
-          amountCents: overdueBillAgg._sum.subtotalCents ?? 0,
-        },
-        openPurchaseOrders: openPoCount,
-        overduePurchaseOrders: {
-          count: overduePoAgg._count,
-          amountCents: overduePoAgg._sum.subtotalCents ?? 0,
+        past: {
+          count: owedPastAgg._count,
+          amountCents:
+            (owedPastAgg._sum.totalCents ?? 0) - (owedPastAgg._sum.amountPaidCents ?? 0),
         },
       },
-      receivables: {
-        unpaidInvoices: {
-          count: unpaidInvoiceAgg._count,
-          // Balance still owed, net of deposits already taken.
-          amountCents:
-            (unpaidInvoiceAgg._sum.totalCents ?? 0) -
-            (unpaidInvoiceAgg._sum.amountPaidCents ?? 0),
-        },
-        overdueInvoices: {
-          count: overdueInvoiceAgg._count,
-          amountCents:
-            (overdueInvoiceAgg._sum.totalCents ?? 0) -
-            (overdueInvoiceAgg._sum.amountPaidCents ?? 0),
-        },
-        depositsHeldCents: unpaidInvoiceAgg._sum.amountPaidCents ?? 0,
-      },
-      purchaseOrdersDue: posDue.map((p) => ({
-        id: p.id,
-        poNumber: p.poNumber,
-        vendor: p.vendor,
-        dueDate: (p.dueDate as Date).toISOString(),
-        totalCents: p.subtotalCents,
-        overdue: (p.dueDate as Date) < now,
-      })),
       operations: {
         heldTickets: heldCount,
         outOfStock,
