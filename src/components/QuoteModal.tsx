@@ -375,13 +375,13 @@ export function QuoteModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-zinc-50">
-      <div className="mx-auto min-h-full w-full max-w-5xl bg-white p-4 sm:p-8">
+      <div className="mx-auto min-h-full w-full max-w-5xl bg-white p-3 sm:p-8">
         {!detail || !quote ? (
           <p className="text-sm text-zinc-500">{err ?? "Loading quote…"}</p>
         ) : (
           <>
-            <div className="mb-4 flex items-start justify-between">
-              <div>
+            <div className="relative mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div className="min-w-0 pr-10 md:pr-0">
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-semibold">Quote Q-{quote.number}</h2>
                   <QuoteStatusPill status={quote.status} />
@@ -409,7 +409,7 @@ export function QuoteModal({
                   </p>
                 ) : null}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 md:justify-end">
                 {canManage && quote.status !== "CONVERTED" && (
                   <>
                     <button onClick={() => openEdit(true)} className="btn-secondary px-3 py-1 text-sm">
@@ -449,7 +449,11 @@ export function QuoteModal({
                     Delete
                   </button>
                 )}
-                <button onClick={onClose} className="btn-ghost px-2 py-1 text-sm">
+                <button
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="btn-ghost absolute right-0 top-0 px-3 py-1 text-sm md:static md:px-2"
+                >
                   ✕
                 </button>
               </div>
@@ -790,7 +794,7 @@ export function QuoteModal({
               </p>
             )}
 
-            <div className="mx-auto max-w-3xl overflow-x-auto rounded-md border border-zinc-200 bg-white p-4 shadow-sm sm:p-8">
+            <div className="mx-auto max-w-3xl overflow-x-auto rounded-md border border-zinc-200 bg-white p-2 shadow-sm sm:p-8">
               <FullInvoice sale={null} quote={quote} company={company} finePrint={QUOTE_FINE_PRINT} />
             </div>
             <p className="mt-2 text-xs text-zinc-400">

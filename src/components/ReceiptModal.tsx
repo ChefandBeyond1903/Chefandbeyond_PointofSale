@@ -210,7 +210,7 @@ export function FullInvoice({
   const sale = (quote ?? saleProp) as Sale;
   const { bill, ship } = invoiceParties(sale);
   const red = "bg-[#3d8b2f] text-white";
-  const cols = "grid-cols-[minmax(0,5rem)_minmax(0,1fr)_2rem_4rem_4.75rem] sm:grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_2.5rem_5rem_6rem]";
+  const cols = "grid-cols-[minmax(0,4rem)_minmax(0,1fr)_1.5rem_3.75rem_4.25rem] sm:grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_2.5rem_5rem_6rem]";
   const created = new Date(sale.createdAt).toLocaleDateString("en-US", { timeZone: "America/Chicago" });
   const owing = !isQuote && sale.status === "INVOICED" && (sale.amountPaidCents ?? 0) < sale.totalCents;
   const balance = sale.totalCents - (sale.amountPaidCents ?? 0);
@@ -272,7 +272,7 @@ export function FullInvoice({
       {sale.note ? <p className="mt-2 whitespace-pre-line text-zinc-600">{sale.note}</p> : null}
 
       <div className="mt-5">
-        <div className={`grid ${cols} gap-x-2 px-2 py-1.5 text-[10px] font-bold uppercase ${red}`}>
+        <div className={`grid ${cols} gap-x-1.5 px-2 sm:gap-x-2 py-1.5 text-[10px] font-bold uppercase ${red}`}>
           <span>Model #</span>
           <span>Description</span>
           <span className="text-right">Qty</span>
@@ -283,7 +283,7 @@ export function FullInvoice({
           const net = it.unitPriceCents * it.quantity - it.discountCents;
           return (
             <div key={it.id} className="receipt-line border-b border-zinc-300 px-2 py-1.5">
-              <div className={`grid ${cols} items-start gap-x-2`}>
+              <div className={`grid ${cols} items-start gap-x-1.5 sm:gap-x-2`}>
                 <span className="break-words font-semibold">{modelFromSku(it.skuSnapshot)}</span>
                 <span className="break-words">{it.nameSnapshot}</span>
                 <span className="text-right">{it.quantity}</span>
