@@ -7,6 +7,7 @@ import { quoteCreateSchema } from "@/lib/validation";
 import { verifyAdminOverrideToken } from "@/lib/adminOverride";
 import { computeSale, type PricedInput } from "@/lib/sale";
 import { formatMoney } from "@/lib/money";
+import { parseOneLineAddress } from "@/lib/address";
 import { ok, toErrorResponse } from "@/lib/api";
 
 export async function GET(req: NextRequest) {
@@ -78,10 +79,24 @@ export async function POST(req: NextRequest) {
     let cust = { id: null as string | null, name: "", email: "", phone: "", address: "", company: "" };
     let locationLabel = "";
     if (body.customerId) {
-      const c = await prisma.customer.findUnique({ where: { id: body.customerId } });
+      let c = await prisma.customer.findUnique({ where: { id: body.customerId } });
       if (!c) throw new HttpError(400, "Customer not found");
       if (actor.role !== "ADMIN" && storeId && c.storeId && c.storeId !== storeId) {
         throw new HttpError(400, "That customer belongs to another store.");
+      }
+      // Details edited on the quote form are saved back onto the customer.
+      if (body.customerUpdates) {
+        const u = body.customerUpdates;
+        const patch: Record<string, string> = {};
+        if (u.company !== undefined && u.company !== c.company) patch.company = u.company;
+        if (u.email !== undefined && u.email !== c.email) patch.email = u.email;
+        if (u.phone !== undefined && u.phone !== c.phone) patch.phone = u.phone;
+        if (u.address !== undefined && u.address !== c.address) {
+          Object.assign(patch, parseOneLineAddress(u.address), { address: u.address });
+        }
+        if (Object.keys(patch).length) {
+          c = await prisma.customer.update({ where: { id: c.id }, data: patch });
+        }
       }
       cust = { id: c.id, name: c.name, email: c.email, phone: c.phone, address: c.address, company: c.company };
       const notExpired = !c.taxExemptExpiresAt || c.taxExemptExpiresAt >= new Date();

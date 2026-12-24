@@ -13,6 +13,8 @@ import { QuickAddProductModal } from "@/components/QuickAddProductModal";
 import { WebsiteAddModal } from "@/components/WebsiteAddModal";
 import { WebsiteHitList } from "@/components/WebsiteHitList";
 import { ReceiptModal } from "@/components/ReceiptModal";
+import { QuoteReceiptModal } from "@/components/QuoteReceiptModal";
+import { computeSale } from "@/lib/sale";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
 import { PaymentMethodSelect, usePaymentMethods } from "@/components/PaymentMethodPicker";
 import type { Category, Customer, CustomerLocation, Product, Sale, Store } from "@/lib/types";
@@ -118,16 +120,23 @@ type InvoiceDraft = {
  * quick-add), line + order discounts, shipping, and a payment (or leave it
  * unpaid). Admins can also set the real invoice # and backdate it, for
  * entering an invoice that's being migrated from another system.
+ *
+ * With kind="quote" the same layout builds a quote: no payment, nothing is
+ * charged and no stock moves.
  */
 export function InvoiceForm({
   role,
   userId,
+  kind = "invoice",
 }: {
+  kind?: "invoice" | "quote";
   role: "CASHIER" | "MANAGER" | "ADMIN";
   userId: string;
 }) {
   const router = useRouter();
   const isAdmin = role === "ADMIN";
+  const isQuote = kind === "quote";
+  const draftKey = isQuote ? "cbpos.quoteDraft" : DRAFT_KEY;
 
   const [products, setProducts] = useState<ProductLite[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -210,6 +219,9 @@ export function InvoiceForm({
 
   const [saving, setSaving] = useState(false);
   const [savedSale, setSavedSale] = useState<{ id: string; number: number } | null>(null);
+  const [savedQuote, setSavedQuote] = useState<{ id: string; number: number } | null>(null);
+  const [withSpecs, setWithSpecs] = useState(false);
+  const saved = isQuote ? savedQuote : savedSale;
   const [printOpen, setPrintOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
 
@@ -279,11 +291,11 @@ export function InvoiceForm({
   useEffect(() => {
     if (draftHydrated.current) return;
     try {
-      const raw = localStorage.getItem(DRAFT_KEY);
+      const raw = localStorage.getItem(draftKey);
       if (raw) {
         const d = JSON.parse(raw) as Partial<InvoiceDraft>;
         if (d.userId !== userId) {
-          localStorage.removeItem(DRAFT_KEY);
+          localStorage.removeItem(draftKey);
         } else {
           if (d.storeId !== undefined) setStoreId(d.storeId);
           if (d.salespersonId !== undefined) setSalespersonId(d.salespersonId);
@@ -317,7 +329,7 @@ export function InvoiceForm({
       /* ignore malformed/unavailable storage */
     }
     draftHydrated.current = true;
-  }, [userId]);
+  }, [userId, draftKey]);
 
   function pickCustomer(c: Customer) {
     setCustId(c.id);
@@ -529,9 +541,28 @@ export function InvoiceForm({
     : previewTotalCents !== null
       ? previewTotalCents - netBeforeTaxCents - ccFeeCentsPreview
       : null;
-  const displayTotalCents = manualTaxOpen
-    ? manualBaseCents + manualCcFeeCents
-    : (previewTotalCents ?? netBeforeTaxCents);
+  // A quote is totalled right here, with the same math the server uses.
+  const pickedCustomer = custId ? customers.find((c) => c.id === custId) : undefined;
+  const taxExemptNow =
+    !!pickedCustomer?.taxExempt &&
+    (!pickedCustomer.taxExemptExpiresAt || new Date(pickedCustomer.taxExemptExpiresAt) >= new Date());
+  const quoteTotals = computeSale(
+    validLines.map((l) => ({
+      productId: l.productId!,
+      name: l.productName,
+      unitPriceCents: l.unitPriceCents,
+      quantity: l.quantity,
+      lineDiscountCents: resolveLineDiscount(l),
+    })),
+    0,
+    taxExemptNow ? 0 : (taxRateBps ?? 0),
+    shippingCents,
+  );
+  const displayTotalCents = isQuote
+    ? quoteTotals.totalCents
+    : manualTaxOpen
+      ? manualBaseCents + manualCcFeeCents
+      : (previewTotalCents ?? netBeforeTaxCents);
   // Nothing typed in "Amount received" = nothing received yet (unpaid invoice).
   const noAmount = !leaveUnpaid && (amountReceived ?? 0) <= 0;
   const dueNowCents = leaveUnpaid ? 0 : Math.max(0, Math.min(amountReceived ?? 0, displayTotalCents));
@@ -543,7 +574,7 @@ export function InvoiceForm({
     try {
       const hasContent = hasCustomer || lines.some((l) => l.productId);
       if (!hasContent) {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(draftKey);
         return;
       }
       const draft: InvoiceDraft = {
@@ -575,7 +606,7 @@ export function InvoiceForm({
         paymentNote,
         tradeInDescription,
       };
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      localStorage.setItem(draftKey, JSON.stringify(draft));
     } catch {
       /* storage full or unavailable — non-fatal */
     }
@@ -608,6 +639,7 @@ export function InvoiceForm({
     paymentNote,
     tradeInDescription,
     hasCustomer,
+    draftKey,
   ]);
 
   function customerPayload() {
@@ -707,7 +739,7 @@ export function InvoiceForm({
   // Live total/tax preview — recalculated server-side (so tax-exempt
   // customers, rounding, etc. all match exactly) a moment after each edit.
   useEffect(() => {
-    if (validLines.length === 0 || !hasCustomer) {
+    if (isQuote || validLines.length === 0 || !hasCustomer) {
       setPreviewTotalCents(null);
       setCcFeeCentsPreview(0);
       setPreviewError(null);
@@ -830,7 +862,7 @@ export function InvoiceForm({
       }
       setSavedSale(saved);
       try {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(draftKey);
       } catch {
         /* ignore */
       }
@@ -842,6 +874,52 @@ export function InvoiceForm({
       setSaving(false);
     }
   }
+
+  async function saveQuoteForm(): Promise<{ id: string; number: number } | null> {
+    setError(null);
+    if (storeMissing) {
+      setError("Choose a store before saving — it sets the tax rate.");
+      return null;
+    }
+    if (validLines.length === 0) {
+      setError("Add at least one product.");
+      return null;
+    }
+    if (!isAdmin && umrpViolations.length > 0) {
+      const v = umrpViolations[0];
+      setError(
+        `"${v.name}" is below its minimum price of ${formatMoney(v.minEachCents)} each — only an admin can quote below minimum.`,
+      );
+      return null;
+    }
+    setSaving(true);
+    try {
+      const res = await api<{ quote: { id: string; number: number } }>("/api/quotes", {
+        method: "POST",
+        body: JSON.stringify({
+          items: buildPayload(true).items,
+          shippingCents,
+          ...(paymentNote.trim() ? { note: paymentNote.trim() } : {}),
+          ...(isAdmin && storeId ? { storeId } : {}),
+          ...customerPayload(),
+        }),
+      });
+      const done = { id: res.quote.id, number: res.quote.number };
+      setSavedQuote(done);
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        /* ignore */
+      }
+      return done;
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not save the quote");
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  }
+  const save = () => (isQuote ? saveQuoteForm() : doSave());
 
   function resetForm() {
     setLines([blankLine(), blankLine(), blankLine()]);
@@ -873,6 +951,7 @@ export function InvoiceForm({
     setPreviewTotalCents(null);
     setPreviewError(null);
     setSavedSale(null);
+    setSavedQuote(null);
     setError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -881,11 +960,11 @@ export function InvoiceForm({
   // form comes back clear next time instead of restoring this one.
   function leaveWithoutSaving() {
     try {
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(draftKey);
     } catch {
       /* ignore */
     }
-    router.push("/invoices");
+    router.push(isQuote ? "/quotes" : "/invoices");
   }
 
   // Save what's on the form as a quote instead of an invoice — nothing is
@@ -917,7 +996,7 @@ export function InvoiceForm({
         }),
       });
       try {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(draftKey);
       } catch {
         /* ignore */
       }
@@ -929,19 +1008,19 @@ export function InvoiceForm({
     }
   }
   async function handleSaveAndClose() {
-    const s = await doSave();
-    if (s) router.push("/invoices");
+    const s = await save();
+    if (s) router.push(isQuote ? "/quotes" : "/invoices");
   }
   async function handleSaveAndNew() {
-    const s = await doSave();
+    const s = await save();
     if (s) resetForm();
   }
   async function handlePrint() {
-    const s = savedSale ?? (await doSave());
+    const s = saved ?? (await save());
     if (s) setPrintOpen(true);
   }
   async function handleSaveAndSend() {
-    const s = savedSale ?? (await doSave());
+    const s = saved ?? (await save());
     if (s) setEmailOpen(true);
   }
 
@@ -953,15 +1032,26 @@ export function InvoiceForm({
     <div className="w-full flex-1 p-4 pb-28">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-semibold">
-          {savedSale ? `Invoice #${savedSale.number}` : "Create invoice"}
+          {isQuote
+            ? savedQuote
+              ? `Quote Q-${savedQuote.number}`
+              : "Create quote"
+            : savedSale
+              ? `Invoice #${savedSale.number}`
+              : "Create invoice"}
         </h1>
         <button onClick={leaveWithoutSaving} className="btn-ghost text-sm">
-          ← Back to invoices
+          ← Back to {isQuote ? "quotes" : "invoices"}
         </button>
       </div>
 
       {error && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
+      {savedQuote && (
+        <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
+          ✓ Saved. Print it, send it, or start a new one below.
+        </p>
+      )}
       {savedSale && (
         <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
           ✓ Saved. This invoice&rsquo;s items are locked in — print it, send it, or start a new
@@ -969,13 +1059,16 @@ export function InvoiceForm({
         </p>
       )}
 
-      <fieldset disabled={!!savedSale} className="contents">
+      <fieldset disabled={!!saved} className="contents">
         {isAdmin && (
           <section className="card mb-4 p-4">
             <h2 className="mb-3 text-sm font-semibold text-zinc-700">
-              Manual entry <span className="text-xs font-normal text-zinc-400">(admin only)</span>
+              {isQuote ? "Store" : "Manual entry"}{" "}
+              <span className="text-xs font-normal text-zinc-400">(admin only)</span>
             </h2>
             <div className="grid gap-3 sm:grid-cols-4">
+              {!isQuote && (
+              <>
               <div>
                 <label className="label">Invoice #</label>
                 <input
@@ -1021,6 +1114,8 @@ export function InvoiceForm({
                   </select>
                 </div>
               )}
+              </>
+              )}
               {stores.length > 0 && (
                 <div>
                   <label className="label">
@@ -1041,14 +1136,16 @@ export function InvoiceForm({
                 </div>
               )}
             </div>
-            <p className="mt-1.5 text-[11px] text-zinc-400">
-              Leave invoice # / date blank to auto-number it and date it today. Set both when
-              entering a historical invoice under its real number.
-            </p>
+            {!isQuote && (
+              <p className="mt-1.5 text-[11px] text-zinc-400">
+                Leave invoice # / date blank to auto-number it and date it today. Set both when
+                entering a historical invoice under its real number.
+              </p>
+            )}
             {storeMissing && (
               <p className="mt-1.5 text-xs font-medium text-amber-700">
                 Choose a store above — same as the register, that&rsquo;s what sets the tax rate
-                (and which inventory this invoice draws from).
+                {isQuote ? "." : "(and which inventory this invoice draws from)."}
               </p>
             )}
           </section>
@@ -1058,7 +1155,7 @@ export function InvoiceForm({
           <h2 className="mb-3 text-sm font-semibold text-zinc-700">Customer</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="relative sm:col-span-2">
-              <label className="label">Name *</label>
+              <label className="label">{isQuote ? "Name" : "Name *"}</label>
               <input
                 ref={custInputRef}
                 className="input"
@@ -1148,7 +1245,7 @@ export function InvoiceForm({
                 onChange={(e) => setCustAddress(e.target.value)}
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className={isQuote ? "hidden" : "sm:col-span-2"}>
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -1218,7 +1315,8 @@ export function InvoiceForm({
                           onAddNew={() => setQuickAddRowKey(row.key)}
                           onWebsite={(query) => setWebAdd({ rowKey: row.key, query })}
                         />
-                        {!!row.productId &&
+                        {!isQuote &&
+                          !!row.productId &&
                           tracksSerials(rowProduct?.category?.name) &&
                           (row.quantity > 1 ? (
                             <div className="mt-1 space-y-1">
@@ -1254,7 +1352,7 @@ export function InvoiceForm({
                           }
                           onChange={(e) => {
                             // A leading "-" marks a return (managers/admins only).
-                            const neg = role !== "CASHIER" && e.target.value.trim().startsWith("-");
+                            const neg = !isQuote && role !== "CASHIER" && e.target.value.trim().startsWith("-");
                             const n = parseInt(e.target.value.replace(/[^0-9]/g, ""), 10) || 0;
                             updateLine(row.key, { quantity: neg ? -n : n, negative: neg });
                           }}
@@ -1345,7 +1443,7 @@ export function InvoiceForm({
               <label className="label">Shipping</label>
               <MoneyInput cents={shippingCents} onCentsChange={(c) => setShippingCents(Math.max(0, c))} />
             </div>
-            <div>
+            <div className={isQuote ? "hidden" : ""}>
               <label className="label">CC processing fee %</label>
               <PercentInput
                 value={ccFeeBps / 100}
@@ -1359,7 +1457,7 @@ export function InvoiceForm({
             </div>
           </div>
 
-          <div className="mt-3 border-t border-zinc-100 pt-3">
+          <div className={isQuote ? "hidden" : "mt-3 border-t border-zinc-100 pt-3"}>
             <button
               type="button"
               onClick={() => setManualTaxOpen((v) => !v)}
@@ -1425,7 +1523,13 @@ export function InvoiceForm({
                   ? `Tax (manual${manualTaxState.trim() ? ` — ${manualTaxState.trim()}` : ""})`
                   : `Tax${taxRateBps != null ? ` (${(taxRateBps / 100).toFixed(2)}%)` : ""}`
               }
-              value={estTaxCents !== null ? formatMoney(Math.max(0, estTaxCents)) : "—"}
+              value={
+                isQuote
+                  ? formatMoney(quoteTotals.taxCents)
+                  : estTaxCents !== null
+                    ? formatMoney(Math.max(0, estTaxCents))
+                    : "—"
+              }
             />
             {!isAdmin && myStoreName && (
               <p className="text-[11px] text-zinc-400">
@@ -1452,7 +1556,19 @@ export function InvoiceForm({
           </div>
         </section>
 
-        <section className="card mb-4 p-4">
+        {isQuote && (
+          <section className="card mb-4 p-4">
+            <h2 className="mb-3 text-sm font-semibold text-zinc-700">Note</h2>
+            <textarea
+              className="input"
+              rows={3}
+              placeholder="Note (prints on the quote)"
+              value={paymentNote}
+              onChange={(e) => setPaymentNote(e.target.value)}
+            />
+          </section>
+        )}
+        <section className={isQuote ? "hidden" : "card mb-4 p-4"}>
           <h2 className="mb-3 text-sm font-semibold text-zinc-700">Payment</h2>
           <label
             className={`mb-1 flex items-center gap-2 text-sm ${canLeaveUnpaid ? "" : "text-zinc-400"}`}
@@ -1554,11 +1670,18 @@ export function InvoiceForm({
         </section>
       </fieldset>
 
+      {isQuote && (
+        <label className="card flex items-center gap-2 p-4 text-sm">
+          <input type="checkbox" checked={withSpecs} onChange={(e) => setWithSpecs(e.target.checked)} />
+          Add spec sheets when printing or sending
+        </label>
+      )}
+
       <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 p-3 backdrop-blur">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-1">
-          {!savedSale ? (
+          {!saved ? (
             <>
-              <button onClick={doSave} disabled={saving || storeMissing} className="btn-secondary">
+              <button onClick={save} disabled={saving || storeMissing} className="btn-secondary">
                 {saving ? "Saving…" : "Save"}
               </button>
               <button
@@ -1578,14 +1701,16 @@ export function InvoiceForm({
               <button onClick={handlePrint} disabled={saving || storeMissing} className="btn-secondary">
                 Print or download
               </button>
-              <button
-                onClick={handleSaveAsQuote}
-                disabled={saving || storeMissing}
-                className="btn-secondary"
-                title="Save this as a quote instead of an invoice — nothing is charged"
-              >
-                Save as quote
-              </button>
+              {!isQuote && (
+                <button
+                  onClick={handleSaveAsQuote}
+                  disabled={saving || storeMissing}
+                  className="btn-secondary"
+                  title="Save this as a quote instead of an invoice — nothing is charged"
+                >
+                  Save as quote
+                </button>
+              )}
               <button
                 onClick={handleSaveAndSend}
                 disabled={saving || storeMissing}
@@ -1603,10 +1728,13 @@ export function InvoiceForm({
                 Send
               </button>
               <button onClick={resetForm} className="btn-secondary">
-                + Start a new invoice
+                + Start a new {isQuote ? "quote" : "invoice"}
               </button>
-              <button onClick={() => router.push("/invoices")} className="btn-primary ml-auto">
-                Back to invoices
+              <button
+                onClick={() => router.push(isQuote ? "/quotes" : "/invoices")}
+                className="btn-primary ml-auto"
+              >
+                Back to {isQuote ? "quotes" : "invoices"}
               </button>
             </>
           )}
@@ -1673,6 +1801,25 @@ export function InvoiceForm({
           label={`#${savedSale.number}`}
           defaultTo={custEmail.trim() || customers.find((c) => c.id === custId)?.email || ""}
           onClose={() => setEmailOpen(false)}
+        />
+      )}
+
+      {emailOpen && savedQuote && (
+        <SendInvoiceEmailModal
+          kind="quote"
+          specSheets={withSpecs}
+          saleId={savedQuote.id}
+          label={`Q-${savedQuote.number}`}
+          defaultTo={custEmail.trim() || customers.find((c) => c.id === custId)?.email || ""}
+          onClose={() => setEmailOpen(false)}
+        />
+      )}
+
+      {printOpen && savedQuote && (
+        <QuoteReceiptModal
+          quoteId={savedQuote.id}
+          includeSpecSheets={withSpecs}
+          onClose={() => setPrintOpen(false)}
         />
       )}
 

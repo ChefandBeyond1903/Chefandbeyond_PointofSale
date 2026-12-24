@@ -84,7 +84,7 @@ export function QuotesView({
   return (
     <div className="w-full flex-1 p-4">
       <ListHeader title="Quotes">
-        <Link href="/" className="btn-secondary">
+        <Link href="/quotes/new" className="btn-secondary">
           Build a quote
         </Link>
         <SearchBox

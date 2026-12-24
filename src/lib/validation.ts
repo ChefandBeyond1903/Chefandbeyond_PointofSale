@@ -465,6 +465,16 @@ export const quoteCreateSchema = z.object({
   customerId: z.string().min(1).optional(),
   customerLocationId: z.string().min(1).optional(),
   customer: saleCustomerSchema.partial().optional(),
+  // Edits made to an existing customer on the quote form, saved back to them.
+  customerUpdates: z
+    .object({
+      company: z.string().trim().max(160),
+      email: z.string().trim().max(200),
+      phone: z.string().trim().max(60),
+      address: z.string().trim().max(400),
+    })
+    .partial()
+    .optional(),
 });
 
 // A customer's ship-to / billing location.
