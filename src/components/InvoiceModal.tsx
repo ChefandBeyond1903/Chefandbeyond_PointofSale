@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client";
 import { useLockBodyScroll } from "@/lib/phonePrint";
 import { formatMoney, formatBps } from "@/lib/money";
@@ -666,6 +666,11 @@ export function InvoiceModal({
     }
   }
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (editOpen || err) scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [editOpen, err]);
+
   const sale = detail?.sale;
   const custCreditCents =
     sale?.customer && "storeCreditCents" in sale.customer
@@ -686,151 +691,37 @@ export function InvoiceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overscroll-contain bg-black/40 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex flex-col bg-[var(--background)]" onClick={(e) => e.stopPropagation()}>
       <div
-        className="card h-dvh w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-none p-3 sm:h-auto sm:max-h-[90dvh] sm:max-w-2xl sm:rounded-lg sm:p-6"
-        onClick={(e) => e.stopPropagation()}
+        ref={scrollRef}
+        className="w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4 pt-[max(1rem,env(safe-area-inset-top))]"
       >
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h1 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">
+            {!sale ? (
+              "Invoice"
+            ) : sale.websiteOrderNumber ? (
+              <>
+                Invoice {sale.websiteOrderNumber}
+                <span className="ml-2 text-sm font-normal text-zinc-400">(internal #{sale.number})</span>
+              </>
+            ) : (
+              `Invoice #${sale.number}`
+            )}
+          </h1>
+          <button onClick={onClose} className="btn-ghost shrink-0 text-sm">
+            ← Back
+          </button>
+        </div>
+
         {!detail || !sale ? (
           <p className="text-sm text-zinc-500">{err ?? "Loading invoice…"}</p>
         ) : (
           <>
-            <div className="relative mb-4 flex flex-col gap-3">
-              <div className="min-w-0 pr-10 [overflow-wrap:anywhere]">
-                <h2 className="text-lg font-semibold">
-                  {sale.websiteOrderNumber ? (
-                    <>
-                      Invoice {sale.websiteOrderNumber}
-                      <span className="ml-2 text-sm font-normal text-zinc-400">
-                        (internal #{sale.number})
-                      </span>
-                    </>
-                  ) : (
-                    `Invoice #${sale.number}`
-                  )}
-                </h2>
-                <p className="text-sm text-zinc-500">
-                  {new Date(sale.createdAt).toLocaleString()} ·{" "}
-                  {sale.salesperson?.name ?? sale.cashier?.name ?? "—"}
-                  {sale.salesperson && sale.cashier && sale.salesperson.id !== sale.cashier.id
-                    ? ` (rung by ${sale.cashier.name})`
-                    : ""}
-                  {" · "}
-                  {sale.paymentMethod === "CHECK" && sale.checkNumber
-                    ? `Check #${sale.checkNumber}`
-                    : sale.paymentMethod}
-                  {sale.storeNameSnapshot ? ` · ${sale.storeNameSnapshot}` : ""}
-                </p>
-                {(sale.storeAddressSnapshot || sale.storePhoneSnapshot) && (
-                  <p className="text-xs text-zinc-400">
-                    {[sale.storeAddressSnapshot, sale.storePhoneSnapshot].filter(Boolean).join(" · ")}
-                  </p>
-                )}
-                {sale.customerCompanySnapshot || sale.customerNameSnapshot ? (
-                  <p className="mt-1 text-sm">
-                    <span className="text-zinc-400">Bill to </span>
-                    <span className="font-medium">
-                      {sale.customerCompanySnapshot || sale.customerNameSnapshot}
-                    </span>
-                    {sale.customerLocationSnapshot ? (
-                      <span className="ml-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
-                        {sale.customerLocationSnapshot}
-                      </span>
-                    ) : null}
-                    {sale.customerCompanySnapshot && sale.customerNameSnapshot ? (
-                      <span className="text-zinc-400"> · {sale.customerNameSnapshot}</span>
-                    ) : null}
-                    {sale.customerEmailSnapshot ? (
-                      <span className="text-zinc-400"> · {sale.customerEmailSnapshot}</span>
-                    ) : null}
-                    {sale.customerPhoneSnapshot ? (
-                      <span className="text-zinc-400"> · {sale.customerPhoneSnapshot}</span>
-                    ) : null}
-                    {sale.customerAddressSnapshot ? (
-                      <span className="block text-xs text-zinc-400">
-                        {sale.customerAddressSnapshot}
-                      </span>
-                    ) : null}
-                  </p>
-                ) : null}
-                {(sale.dueDate || sale.termsSnapshot || sale.customerTaxExemptSnapshot) && (
-                  <p className="mt-1 text-sm">
-                    {sale.termsSnapshot ? (
-                      <span className="text-zinc-400">Terms {sale.termsSnapshot} · </span>
-                    ) : null}
-                    {sale.dueDate ? (
-                      <span className="font-medium">
-                        Due {formatDateOnly(sale.dueDate)}
-                      </span>
-                    ) : null}
-                    {sale.customerTaxExemptSnapshot ? (
-                      <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700">
-                        Tax-exempt
-                      </span>
-                    ) : null}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {canManage && (
-                  <>
-                    <button onClick={() => openEdit(true)} className="btn-secondary px-3 py-1 text-sm">
-                      + Add items
-                    </button>
-                    <button onClick={() => openEdit()} className="btn-ghost px-3 py-1 text-sm">
-                      Edit
-                    </button>
-                  </>
-                )}
-                <button
-                  onClick={() => setPrinting(true)}
-                  className="btn-secondary px-3 py-1 text-sm"
-                >
-                  Print receipt
-                </button>
-                <button
-                  onClick={() => setEmailing(true)}
-                  className="btn-secondary px-3 py-1 text-sm"
-                >
-                  Email
-                </button>
-                {isAdmin && (
-                  <button
-                    onClick={async () => {
-                      if (
-                        !confirm(
-                          `Delete invoice ${sale.websiteOrderNumber || `#${sale.number}`}? This can't ` +
-                            `be undone — items go back into stock and any store credit used is returned.`,
-                        )
-                      )
-                        return;
-                      try {
-                        await api(`/api/sales/${saleId}`, { method: "DELETE" });
-                        onChanged?.();
-                        onClose();
-                      } catch (e) {
-                        setErr(e instanceof ApiError ? e.message : "Could not delete");
-                      }
-                    }}
-                    className="btn-ghost px-3 py-1 text-sm text-red-500"
-                  >
-                    Delete
-                  </button>
-                )}
-                <button
-                  onClick={onClose}
-                  aria-label="Close"
-                  className="btn-ghost absolute right-0 top-0 px-3 py-1 text-sm"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            {err && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-xs text-red-700">{err}</p>}
+            {err && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
 
             {editOpen && (
-              <div className="mb-4 rounded-md border border-zinc-300 bg-zinc-50 p-3">
+              <div className="card mb-4 p-4">
                 <p className="mb-2 text-sm font-medium">Edit invoice</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {isAdmin && (
@@ -1126,19 +1017,147 @@ export function InvoiceModal({
               </div>
             )}
 
+            <section className="card mb-4 p-4 [overflow-wrap:anywhere]">
+              <h2 className="mb-3 text-sm font-semibold text-zinc-700">Customer</h2>
+                <p className="text-sm text-zinc-500">
+                  {new Date(sale.createdAt).toLocaleString()} ·{" "}
+                  {sale.salesperson?.name ?? sale.cashier?.name ?? "—"}
+                  {sale.salesperson && sale.cashier && sale.salesperson.id !== sale.cashier.id
+                    ? ` (rung by ${sale.cashier.name})`
+                    : ""}
+                  {" · "}
+                  {sale.paymentMethod === "CHECK" && sale.checkNumber
+                    ? `Check #${sale.checkNumber}`
+                    : sale.paymentMethod}
+                  {sale.storeNameSnapshot ? ` · ${sale.storeNameSnapshot}` : ""}
+                </p>
+                {(sale.storeAddressSnapshot || sale.storePhoneSnapshot) && (
+                  <p className="text-xs text-zinc-400">
+                    {[sale.storeAddressSnapshot, sale.storePhoneSnapshot].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+                {sale.customerCompanySnapshot || sale.customerNameSnapshot ? (
+                  <p className="mt-1 text-sm">
+                    <span className="text-zinc-400">Bill to </span>
+                    <span className="font-medium">
+                      {sale.customerCompanySnapshot || sale.customerNameSnapshot}
+                    </span>
+                    {sale.customerLocationSnapshot ? (
+                      <span className="ml-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                        {sale.customerLocationSnapshot}
+                      </span>
+                    ) : null}
+                    {sale.customerCompanySnapshot && sale.customerNameSnapshot ? (
+                      <span className="text-zinc-400"> · {sale.customerNameSnapshot}</span>
+                    ) : null}
+                    {sale.customerEmailSnapshot ? (
+                      <span className="text-zinc-400"> · {sale.customerEmailSnapshot}</span>
+                    ) : null}
+                    {sale.customerPhoneSnapshot ? (
+                      <span className="text-zinc-400"> · {sale.customerPhoneSnapshot}</span>
+                    ) : null}
+                    {sale.customerAddressSnapshot ? (
+                      <span className="block text-xs text-zinc-400">
+                        {sale.customerAddressSnapshot}
+                      </span>
+                    ) : null}
+                  </p>
+                ) : null}
+                {(sale.dueDate || sale.termsSnapshot || sale.customerTaxExemptSnapshot) && (
+                  <p className="mt-1 text-sm">
+                    {sale.termsSnapshot ? (
+                      <span className="text-zinc-400">Terms {sale.termsSnapshot} · </span>
+                    ) : null}
+                    {sale.dueDate ? (
+                      <span className="font-medium">
+                        Due {formatDateOnly(sale.dueDate)}
+                      </span>
+                    ) : null}
+                    {sale.customerTaxExemptSnapshot ? (
+                      <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700">
+                        Tax-exempt
+                      </span>
+                    ) : null}
+                  </p>
+                )}
+            </section>
+
             {sale.note ? (
               <p className="mb-3 whitespace-pre-line rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 {sale.note}
               </p>
             ) : null}
 
-            <DeliverySignature
-              saleId={sale.id}
-              signedAt={sale.deliverySignedAt}
-              signedByName={sale.deliverySignedName}
-              onSigned={load}
-              canClear={isAdmin}
-            />
+            <section className="card mb-4 p-4">
+              <h2 className="mb-3 text-sm font-semibold text-zinc-700">Items</h2>
+              <table data-no-stack className="w-full table-fixed text-sm">
+                <thead className="text-left text-xs uppercase tracking-wide text-zinc-400">
+                  <tr>
+                    <th className="hidden w-28 py-1.5 md:table-cell lg:w-48">Model #</th>
+                    <th className="py-1.5">Description</th>
+                    <th className="hidden w-40 py-1.5 lg:table-cell">Vendor</th>
+                    <th className="w-10 py-1.5 text-right sm:w-16">Qty</th>
+                    <th className="w-20 py-1.5 text-right sm:w-28">Price</th>
+                    <th className="hidden w-28 py-1.5 text-right md:table-cell lg:w-36">Discount</th>
+                    <th className="w-20 py-1.5 text-right sm:w-28">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sale.items.map((it) => (
+                    <tr key={it.id} className="border-t border-zinc-100 align-top">
+                      <td className="hidden break-words py-2 pr-2 md:table-cell">{it.skuSnapshot}</td>
+                      <td className="break-words py-2 pr-2">
+                        {it.nameSnapshot}
+                        <span className="block text-xs text-zinc-400 md:hidden">{it.skuSnapshot}</span>
+                        <span className="block text-xs text-zinc-400 lg:hidden">
+                          {it.vendorSnapshot || it.product?.vendor || ""}
+                        </span>
+                        {it.discountCents > 0 && (
+                          <span className="block text-xs text-zinc-500 md:hidden">
+                            Discount − {formatMoney(it.discountCents)}
+                          </span>
+                        )}
+                        {it.serialNumber ? (
+                          <span className="block text-xs text-zinc-500">S/N: {it.serialNumber}</span>
+                        ) : null}
+                      </td>
+                      <td className="hidden break-words py-2 pr-2 text-zinc-500 lg:table-cell">
+                        {it.vendorSnapshot || it.product?.vendor || "—"}
+                      </td>
+                      <td className="py-2 text-right">{it.quantity}</td>
+                      <td className="py-2 text-right tabular-nums">{formatMoney(it.unitPriceCents)}</td>
+                      <td className="hidden py-2 text-right tabular-nums md:table-cell">
+                        {it.discountCents > 0 ? `− ${formatMoney(it.discountCents)}` : "—"}
+                      </td>
+                      <td className="py-2 text-right font-medium tabular-nums">
+                        {formatMoney(it.unitPriceCents * it.quantity - it.discountCents)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+
+            <section className="card mb-4 p-4">
+              <h2 className="mb-3 text-sm font-semibold text-zinc-700">Shipping &amp; tax</h2>
+              <div className="space-y-1 text-sm">
+                <TotalRow label="Subtotal" value={formatMoney(sale.subtotalCents)} />
+                {sale.discountCents !== 0 && (
+                  <TotalRow label="Discount" value={`− ${formatMoney(sale.discountCents)}`} />
+                )}
+                <TotalRow
+                  label={`Tax${sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}`}
+                  value={formatMoney(sale.taxCents)}
+                />
+                {sale.shippingCents > 0 && (
+                  <TotalRow label="Shipping" value={formatMoney(sale.shippingCents)} />
+                )}
+                <div className="flex items-center justify-between border-t border-zinc-200 pt-1.5 font-semibold">
+                  <span>Total</span>
+                  <span>{formatMoney(sale.totalCents)}</span>
+                </div>
+              </div>
+            </section>
 
             {(() => {
               const paid = sale.amountPaidCents ?? 0;
@@ -1394,23 +1413,6 @@ export function InvoiceModal({
               return null;
             })()}
 
-            {!!sale.emailLogs?.length && (
-              <div className="mb-3 rounded-md border border-zinc-200 p-3">
-                <p className="text-sm font-medium text-zinc-700">Emails</p>
-                <ul className="mt-1.5 space-y-0.5 text-xs text-zinc-600">
-                  {sale.emailLogs.map((l) => (
-                    <li key={l.id}>
-                      <span className={l.status === "FAILED" ? "font-medium text-red-600" : ""}>
-                        {l.status === "FAILED" ? "Failed to send" : "Sent"}
-                      </span>{" "}
-                      to {l.toEmail} · {formatCentral(l.createdAt)}
-                      {l.sentBy?.name ? ` · by ${l.sentBy.name}` : ""}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
             {canManage && creditOwedCents > 0 && !refundOpen && (
               <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
                 <p className="font-medium text-amber-800">
@@ -1582,83 +1584,33 @@ export function InvoiceModal({
               </div>
             )}
 
-            <div>
-            <table data-no-stack className="w-full table-fixed text-xs sm:text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-zinc-400">
-                <tr>
-                  <th className="w-8 py-1.5">Qty</th>
-                  <th className="py-1.5">Item</th>
-                  <th className="hidden py-1.5 sm:table-cell sm:w-28">Vendor</th>
-                  <th className="w-[4.5rem] py-1.5 text-right sm:w-24">Unit</th>
-                  <th className="w-[4.5rem] py-1.5 text-right sm:w-24">Line</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {sale.items.map((it) => (
-                  <tr key={it.id}>
-                    <td className="py-1.5">{it.quantity}</td>
-                    <td className="break-words py-1.5 pr-2">
-                      {it.nameSnapshot}
-                      <span className="block text-xs text-zinc-400">{it.skuSnapshot}</span>
-                      <span className="block text-xs text-zinc-400 sm:hidden">
-                        {it.vendorSnapshot || it.product?.vendor || ""}
-                      </span>
-                      {it.serialNumber ? (
-                        <span className="block text-xs text-zinc-500">S/N: {it.serialNumber}</span>
-                      ) : null}
-                    </td>
-                    <td className="hidden break-words py-1.5 text-zinc-500 sm:table-cell">
-                      {it.vendorSnapshot || it.product?.vendor || "—"}
-                    </td>
-                    <td className="py-1.5 text-right">{formatMoney(it.unitPriceCents)}</td>
-                    <td className="py-1.5 text-right">{formatMoney(it.lineTotalCents)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={3} className="py-1 text-right text-zinc-500">
-                    Subtotal
-                  </td>
-                  <td className="hidden sm:table-cell"></td>
-                  <td className="py-1 text-right">{formatMoney(sale.subtotalCents)}</td>
-                </tr>
-                <tr>
-                  <td colSpan={3} className="py-1 text-right text-zinc-500">
-                    Discount
-                  </td>
-                  <td className="hidden sm:table-cell"></td>
-                  <td className="py-1 text-right">− {formatMoney(sale.discountCents)}</td>
-                </tr>
-                <tr>
-                  <td colSpan={3} className="py-1 text-right text-zinc-500">
-                    Tax{sale.taxRateBps ? ` (${formatBps(sale.taxRateBps)})` : ""}
-                  </td>
-                  <td className="hidden sm:table-cell"></td>
-                  <td className="py-1 text-right">{formatMoney(sale.taxCents)}</td>
-                </tr>
-                {sale.shippingCents > 0 && (
-                  <tr>
-                    <td colSpan={3} className="py-1 text-right text-zinc-500">
-                      Shipping
-                    </td>
-                  <td className="hidden sm:table-cell"></td>
-                    <td className="py-1 text-right">{formatMoney(sale.shippingCents)}</td>
-                  </tr>
-                )}
-                <tr className="font-bold">
-                  <td colSpan={3} className="py-1 text-right">
-                    Total
-                  </td>
-                  <td className="hidden sm:table-cell"></td>
-                  <td className="py-1 text-right">{formatMoney(sale.totalCents)}</td>
-                </tr>
-              </tfoot>
-            </table>
-            </div>
+            <DeliverySignature
+              saleId={sale.id}
+              signedAt={sale.deliverySignedAt}
+              signedByName={sale.deliverySignedName}
+              onSigned={load}
+              canClear={isAdmin}
+            />
 
-            <div className="mt-6">
-              <h3 className="mb-2 font-semibold">Purchase orders</h3>
+            {!!sale.emailLogs?.length && (
+              <div className="mb-3 rounded-md border border-zinc-200 p-3">
+                <p className="text-sm font-medium text-zinc-700">Emails</p>
+                <ul className="mt-1.5 space-y-0.5 text-xs text-zinc-600">
+                  {sale.emailLogs.map((l) => (
+                    <li key={l.id}>
+                      <span className={l.status === "FAILED" ? "font-medium text-red-600" : ""}>
+                        {l.status === "FAILED" ? "Failed to send" : "Sent"}
+                      </span>{" "}
+                      to {l.toEmail} · {formatCentral(l.createdAt)}
+                      {l.sentBy?.name ? ` · by ${l.sentBy.name}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <section className="card mb-4 p-4">
+              <h2 className="mb-3 text-sm font-semibold text-zinc-700">Purchase orders</h2>
 
               {detail.vendors.length === 0 && (
                 <p className="text-sm text-zinc-400">
@@ -1805,10 +1757,65 @@ export function InvoiceModal({
                   {detail.unassignedQty} item(s) have no vendor and are not included in any PO.
                 </p>
               )}
-            </div>
+            </section>
           </>
         )}
       </div>
+
+      {sale && (
+        <div className="no-print border-t border-zinc-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="flex flex-wrap items-center gap-2 px-1">
+                {canManage && (
+                  <>
+                    <button onClick={() => openEdit(true)} className="btn-secondary">
+                      + Add items
+                    </button>
+                    <button onClick={() => openEdit()} className="btn-ghost">
+                      Edit
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={() => setPrinting(true)}
+                  className="btn-secondary"
+                >
+                  Print receipt
+                </button>
+                <button
+                  onClick={() => setEmailing(true)}
+                  className="btn-secondary"
+                >
+                  Email
+                </button>
+                {isAdmin && (
+                  <button
+                    onClick={async () => {
+                      if (
+                        !confirm(
+                          `Delete invoice ${sale.websiteOrderNumber || `#${sale.number}`}? This can't ` +
+                            `be undone — items go back into stock and any store credit used is returned.`,
+                        )
+                      )
+                        return;
+                      try {
+                        await api(`/api/sales/${saleId}`, { method: "DELETE" });
+                        onChanged?.();
+                        onClose();
+                      } catch (e) {
+                        setErr(e instanceof ApiError ? e.message : "Could not delete");
+                      }
+                    }}
+                    className="btn-ghost text-red-500"
+                  >
+                    Delete
+                  </button>
+                )}
+            <button onClick={onClose} className="btn-primary ml-auto">
+              Close
+            </button>
+          </div>
+        </div>
+      )}
 
       {mergeDialog && (
         <div
@@ -1878,6 +1885,15 @@ export function InvoiceModal({
           onClose={() => setRefundSlip(null)}
         />
       )}
+    </div>
+  );
+}
+
+function TotalRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between text-zinc-500">
+      <span>{label}</span>
+      <span>{value}</span>
     </div>
   );
 }
