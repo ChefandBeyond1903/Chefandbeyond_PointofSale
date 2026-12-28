@@ -11,6 +11,7 @@ import { ManualCardPanel, manualCardAvailable } from "@/components/ManualCardPan
 import { PercentInput } from "@/components/PercentInput";
 import { ReceiptModal } from "@/components/ReceiptModal";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
+import { AddonPrompt, useProductAddons, type AddonOffer } from "@/components/AddonPrompt";
 import { WebsiteCatalogResults } from "@/components/WebsiteCatalogResults";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { dueDateFromTerms } from "@/lib/terms";
@@ -133,6 +134,9 @@ export default function RegisterPage() {
   const router = useRouter();
   const [favorites, setFavorites] = useState<Product[]>([]);
   const [allProducts, setAllProducts] = useState<Product[] | null>(null);
+  // "Also sell the gas hose?" — add-ons suggested when equipment is added to the sale.
+  const addonMap = useProductAddons();
+  const [addonPrompt, setAddonPrompt] = useState<{ equipment: Product; offers: AddonOffer[] } | null>(null);
   const [searchHits, setSearchHits] = useState<Product[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -973,6 +977,28 @@ export default function RegisterPage() {
         },
       ];
     });
+    // Offer this product's add-ons (skipping any already on the sale).
+    const offers = (addonMap.get(product.id) ?? []).filter((o) => !cart.some((l) => l.product.id === o.product.id));
+    if (offers.length) setAddonPrompt({ equipment: product, offers });
+  }
+
+  function addAddons(picked: AddonOffer[]) {
+    setCart((cur) => {
+      const next = [...cur];
+      for (const o of picked) {
+        if (next.some((l) => l.product.id === o.product.id)) continue;
+        next.push({
+          product: o.product,
+          quantity: 1,
+          unitPriceCents: o.priceCents,
+          discountCents: 0,
+          discPercent: 0,
+          discMode: "AMOUNT" as const,
+        });
+      }
+      return next;
+    });
+    setAddonPrompt(null);
   }
 
   function setQty(productId: string, quantity: number) {
@@ -2578,6 +2604,14 @@ export default function RegisterPage() {
 
       {scanOpen && <ScannerModal onScan={resolveScan} onClose={() => setScanOpen(false)} />}
 
+      {addonPrompt && (
+        <AddonPrompt
+          equipmentName={addonPrompt.equipment.name}
+          offers={addonPrompt.offers}
+          onConfirm={addAddons}
+          onSkip={() => setAddonPrompt(null)}
+        />
+      )}
       {quickAddOpen && (
         <QuickAddProductModal
           initialName={query.trim()}

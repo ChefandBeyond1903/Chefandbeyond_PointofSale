@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { MoneyInput } from "@/components/MoneyInput";
 import type { Category, Product } from "@/lib/types";
 import { matchesSearch } from "@/lib/search";
+import { ProductAddonsEditor } from "./ProductAddonsEditor";
 import { usePaged } from "@/lib/usePaged";
 import { useSort } from "@/lib/useSort";
 import { SortTh } from "@/components/SortTh";
@@ -1321,6 +1322,7 @@ export function ProductManager({
                   </p>
                 </div>
               )}
+              <ProductAddonsEditor productId={draft.id} products={products} />
               <div className="col-span-2">
                 <label className="label">Description</label>
                 <textarea

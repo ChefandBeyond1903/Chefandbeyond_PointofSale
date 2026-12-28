@@ -12,6 +12,7 @@ import { splitSerials, joinSerials, tracksSerials } from "@/lib/serials";
 import { MoneyInput } from "@/components/MoneyInput";
 import { PercentInput } from "@/components/PercentInput";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
+import { AddonPrompt, useProductAddons, type AddonOffer } from "@/components/AddonPrompt";
 import { WebsiteAddModal } from "@/components/WebsiteAddModal";
 import { WebsiteHitList } from "@/components/WebsiteHitList";
 import { ReceiptModal } from "@/components/ReceiptModal";
@@ -173,6 +174,9 @@ export function InvoiceForm({
   const [custLocationId, setCustLocationId] = useState("");
   // "Same email/phone as an existing customer — is this a different location?"
   const [dupMatch, setDupMatch] = useState<Customer | null>(null);
+  // "Also sell the gas hose?" — add-ons suggested when equipment is picked onto a line.
+  const addonMap = useProductAddons();
+  const [addonPrompt, setAddonPrompt] = useState<{ name: string; offers: AddonOffer[] } | null>(null);
   const dupResolver = useRef<((c: "location" | "separate" | "cancel") => void) | null>(null);
   const separateOkKey = useRef("");
   // This invoice ships somewhere other than the customer's address — typed in
@@ -456,8 +460,36 @@ export function InvoiceForm({
     }
   }
 
+  /** Offer a just-picked product's add-ons (skipping ones already on the invoice). */
+  function offerAddons(productId: string, name: string) {
+    const offers = (addonMap.get(productId) ?? []).filter((o) => !lines.some((l) => l.productId === o.product.id));
+    if (offers.length) setAddonPrompt({ name, offers });
+  }
+
+  function addAddonLines(picked: AddonOffer[]) {
+    setLines((rows) => {
+      const next = [...rows];
+      for (const o of picked) {
+        if (next.some((l) => l.productId === o.product.id)) continue;
+        const fresh: Line = {
+          ...blankLine(),
+          productId: o.product.id,
+          productName: o.product.name,
+          sku: o.product.sku,
+          unitPriceCents: o.priceCents,
+        };
+        const blank = next.findIndex((l) => !l.productId && !l.productName.trim());
+        if (blank >= 0) next[blank] = { ...fresh, key: next[blank].key };
+        else next.push(fresh);
+      }
+      return next;
+    });
+    setAddonPrompt(null);
+  }
+
   function onProductPick(rowKey: string, name: string) {
     const match = products.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+    if (match && lines.find((r) => r.key === rowKey)?.productId !== match.id) offerAddons(match.id, match.name);
     setLines((rows) =>
       rows.map((r) =>
         r.key !== rowKey
@@ -474,6 +506,7 @@ export function InvoiceForm({
   }
 
   function onProductSelect(rowKey: string, p: ProductLite) {
+    if (lines.find((r) => r.key === rowKey)?.productId !== p.id) offerAddons(p.id, p.name);
     setLines((rows) =>
       rows.map((r) =>
         r.key !== rowKey
@@ -1859,6 +1892,15 @@ export function InvoiceForm({
             />
           );
         })()}
+
+      {addonPrompt && (
+        <AddonPrompt
+          equipmentName={addonPrompt.name}
+          offers={addonPrompt.offers}
+          onConfirm={addAddonLines}
+          onSkip={() => setAddonPrompt(null)}
+        />
+      )}
 
       {dupMatch && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black/40 p-4">

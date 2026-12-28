@@ -333,6 +333,9 @@ model Product {
   tradeInPayments SalePayment[]       @relation("TradeInPayments")
   // Set when this product is a consigned piece (see ConsignmentItem).
   consignmentItem ConsignmentItem?
+  // Suggested add-ons offered at the register/invoice when this product is sold.
+  addons    ProductAddon[] @relation("EquipmentAddons")
+  addonFor  ProductAddon[] @relation("AddonProduct")
 
   @@index([categoryId])
   @@index([active])
@@ -1257,4 +1260,20 @@ model ConsignmentPayout {
   createdAt   DateTime @default(now())
 
   @@index([agreementId])
+}
+
+/// "Also sell this with that": when `product` is added to a sale, the cashier is
+/// offered `addon` at the special `priceCents`.
+model ProductAddon {
+  id         String  @id @default(cuid())
+  productId  String
+  product    Product @relation("EquipmentAddons", fields: [productId], references: [id], onDelete: Cascade)
+  addonId    String
+  addon      Product @relation("AddonProduct", fields: [addonId], references: [id], onDelete: Cascade)
+  // Discounted price per unit for the add-on when sold with the product.
+  priceCents Int
+  createdAt  DateTime @default(now())
+
+  @@unique([productId, addonId])
+  @@index([addonId])
 }
