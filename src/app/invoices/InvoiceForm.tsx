@@ -6,6 +6,8 @@ import { api, ApiError } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
 import { todayInputValue } from "@/lib/date";
 import { matchesSearch } from "@/lib/search";
+import { parseOneLineAddress } from "@/lib/address";
+import { phoneDigits } from "@/lib/phone";
 import { splitSerials, joinSerials, tracksSerials } from "@/lib/serials";
 import { MoneyInput } from "@/components/MoneyInput";
 import { PercentInput } from "@/components/PercentInput";
@@ -169,6 +171,10 @@ export function InvoiceForm({
   // (e.g. a district with several school sites) — its address/contact win
   // over the customer's own when picked.
   const [custLocationId, setCustLocationId] = useState("");
+  // "Same email/phone as an existing customer — is this a different location?"
+  const [dupMatch, setDupMatch] = useState<Customer | null>(null);
+  const dupResolver = useRef<((c: "location" | "separate" | "cancel") => void) | null>(null);
+  const separateOkKey = useRef("");
   // This invoice ships somewhere other than the customer's address — typed in
   // by hand, for this invoice only.
   const [shipDifferent, setShipDifferent] = useState(false);
@@ -343,6 +349,63 @@ export function InvoiceForm({
     // Switching to a customer with no payment terms — "leave unpaid" no
     // longer applies to this invoice.
     if (!c.paymentTerms) setLeaveUnpaid(false);
+  }
+
+  /**
+   * A new customer whose email or phone matches an existing customer (but with a
+   * different name) is probably another location of that customer — ask before
+   * saving rather than silently merging or duplicating. Returns false to stop the save.
+   */
+  async function resolveSharedContact(): Promise<boolean> {
+    if (custId || !custName.trim()) return true;
+    const key = `${custName.trim().toLowerCase()}|${custEmail.trim().toLowerCase()}|${phoneDigits(custPhone)}`;
+    if (separateOkKey.current === key) return true;
+    const email = custEmail.trim().toLowerCase();
+    const phone = phoneDigits(custPhone);
+    const match = customers.find(
+      (c) =>
+        c.name.trim().toLowerCase() !== custName.trim().toLowerCase() &&
+        ((email && c.email.trim().toLowerCase() === email) || (phone.length >= 7 && phoneDigits(c.phone) === phone)),
+    );
+    if (!match) return true;
+    const choice = await new Promise<"location" | "separate" | "cancel">((resolve) => {
+      dupResolver.current = resolve;
+      setDupMatch(match);
+    });
+    setDupMatch(null);
+    if (choice === "cancel") return false;
+    if (choice === "separate") {
+      separateOkKey.current = key;
+      return true;
+    }
+    try {
+      const addr = parseOneLineAddress(custAddress);
+      const r = await api<{ location: CustomerLocation }>(`/api/customers/${match.id}/locations`, {
+        method: "POST",
+        body: JSON.stringify({
+          label: custCompany.trim() || custName.trim(),
+          street: addr.street,
+          city: addr.city,
+          state: addr.state,
+          zip: addr.zip,
+          contact: custName.trim(),
+          phone: custPhone.trim(),
+          email: custEmail.trim(),
+        }),
+      });
+      setCustomers((cur) =>
+        cur.map((c) => (c.id === match.id ? { ...c, locations: [...(c.locations ?? []), r.location] } : c)),
+      );
+      // Switch the invoice to the existing customer, shipping to the new location.
+      setCustId(match.id);
+      setCustName(match.name);
+      setCustCompany(match.company);
+      setCustLocationId(r.location.id);
+      setError(`Added as a location of ${match.company || match.name}. Click Save again to finish.`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not add the location");
+    }
+    return false;
   }
 
   function pickCustomerLocation(locId: string) {
@@ -793,6 +856,7 @@ export function InvoiceForm({
 
   async function doSave(): Promise<{ id: string; number: number } | null> {
     setError(null);
+    if (!(await resolveSharedContact())) return null;
     if (storeMissing) {
       setError("Choose a store before saving — it sets the tax rate (same as the register).");
       return null;
@@ -877,6 +941,7 @@ export function InvoiceForm({
 
   async function saveQuoteForm(): Promise<{ id: string; number: number } | null> {
     setError(null);
+    if (!(await resolveSharedContact())) return null;
     if (storeMissing) {
       setError("Choose a store before saving — it sets the tax rate.");
       return null;
@@ -1794,6 +1859,30 @@ export function InvoiceForm({
             />
           );
         })()}
+
+      {dupMatch && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/40 p-4">
+          <div className="card w-full max-w-md p-6">
+            <h2 className="mb-2 text-lg font-semibold">Same contact info as an existing customer</h2>
+            <p className="mb-4 text-sm text-zinc-600">
+              The email or phone you entered matches <b>{dupMatch.company || dupMatch.name}</b>
+              {dupMatch.company ? ` (${dupMatch.name})` : ""}. Is <b>{custCompany.trim() || custName.trim()}</b> a different
+              location of that customer?
+            </p>
+            <div className="flex flex-col gap-2">
+              <button className="btn-primary" onClick={() => dupResolver.current?.("location")}>
+                Yes — add as a location of {dupMatch.company || dupMatch.name}
+              </button>
+              <button className="btn-secondary" onClick={() => dupResolver.current?.("separate")}>
+                No — create a separate customer
+              </button>
+              <button className="text-sm text-zinc-500" onClick={() => dupResolver.current?.("cancel")}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {emailOpen && savedSale && (
         <SendInvoiceEmailModal
