@@ -68,7 +68,13 @@ export async function GET(req: NextRequest) {
             [c.name, c.email, c.phone, c.company, c.address, c.notes].some((v) =>
               v.toLowerCase().includes(q),
             ) ||
-            (qDigits.length >= 2 && phoneDigits(c.phone).includes(qDigits)),
+            (qDigits.length >= 2 && phoneDigits(c.phone).includes(qDigits)) ||
+            // Ship-to locations: "Rome Free Academy" finds the customer it belongs to.
+            c.locations.some(
+              (l) =>
+                [l.label, l.address, l.contact, l.phone, l.email].some((v) => v.toLowerCase().includes(q)) ||
+                (qDigits.length >= 2 && phoneDigits(l.phone).includes(qDigits)),
+            ),
         )
       : withBalance;
 

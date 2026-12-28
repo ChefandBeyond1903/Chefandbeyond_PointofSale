@@ -64,11 +64,31 @@ export async function GET(req: NextRequest) {
               { company: { contains: q, mode: "insensitive" } },
               { email: { contains: q, mode: "insensitive" } },
               { phone: { contains: q, mode: "insensitive" } },
+              {
+                locations: {
+                  some: {
+                    OR: [
+                      { label: { contains: q, mode: "insensitive" } },
+                      { address: { contains: q, mode: "insensitive" } },
+                      { contact: { contains: q, mode: "insensitive" } },
+                      { phone: { contains: q, mode: "insensitive" } },
+                      { email: { contains: q, mode: "insensitive" } },
+                    ],
+                  },
+                },
+              },
             ],
           },
           take: TAKE,
           orderBy: { name: "asc" },
-          select: { id: true, name: true, company: true, email: true, phone: true },
+          select: {
+            id: true,
+            name: true,
+            company: true,
+            email: true,
+            phone: true,
+            locations: { where: { label: { contains: q, mode: "insensitive" } }, select: { label: true }, take: 1 },
+          },
         }),
         prisma.vendor.findMany({
           where: {
@@ -181,7 +201,7 @@ export async function GET(req: NextRequest) {
         (c): Hit => ({
           id: c.id,
           title: c.name,
-          subtitle: [c.company, c.phone || c.email].filter(Boolean).join(" · "),
+          subtitle: [c.company, c.locations[0]?.label, c.phone || c.email].filter(Boolean).join(" · "),
           href: `/customers?open=${c.id}`,
         }),
       ),
