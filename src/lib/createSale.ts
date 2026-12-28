@@ -478,12 +478,20 @@ export async function createSale(user: SessionUser, raw: unknown) {
       // Match / create within the selling store only — each store keeps its
       // own customer list.
       const scopeWhere = storeId ? { storeId } : { storeId: null };
-      const existing = await tx.customer.findFirst({
-        where: {
-          ...scopeWhere,
-          OR: [{ name: inp.name }, ...(inp.email ? [{ email: inp.email }] : [])],
-        },
-      });
+      const byName = await tx.customer.findFirst({ where: { ...scopeWhere, name: inp.name } });
+      // Same email is only the same customer when the company agrees (or one side
+      // has none): two organizations can share a contact's email, and must not
+      // be merged into one record.
+      const byEmail =
+        byName || !inp.email
+          ? null
+          : (await tx.customer.findMany({ where: { ...scopeWhere, email: inp.email } })).find(
+              (c) =>
+                !c.company.trim() ||
+                !(inp.company ?? "").trim() ||
+                c.company.trim().toLowerCase() === (inp.company ?? "").trim().toLowerCase(),
+            ) ?? null;
+      const existing = byName ?? byEmail;
       if (existing) {
         const patch: Record<string, string> = {};
         if (!existing.email && inp.email) patch.email = inp.email;
