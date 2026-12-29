@@ -235,7 +235,7 @@ function VendorSection({
                             <tr>
                               <th className="py-1 pl-5">Purchase order</th>
                               <th className="py-1">Bill #</th>
-                              <th className="py-1">PO date</th>
+                              <th className="py-1">Invoice date</th>
                               <th className="py-1">Due</th>
                               <th className="py-1">Paid</th>
                               <th className="py-1 text-right">Amount</th>

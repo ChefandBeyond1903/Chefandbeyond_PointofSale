@@ -8,10 +8,8 @@ import { effectiveGroup, rebateBpsFor, type BuyingGroup } from "@/lib/buyingGrou
 
 // What we've actually paid each vendor, grouped by vendor — PAID bills only
 // (an open/unpaid bill isn't money out the door yet), and only real vendor
-// bills, never operating expenses. Grouped into the period by the purchase
-// order's date (the vendor figures rebates by ship date, which we don't track,
-// so PO date is the stand-in) — not by due date or paid date. A bill with no
-// PO falls back to its own bill date.
+// bills, never operating expenses. Grouped into the period by the invoice
+// (bill) date — not by due date, paid date or PO date.
 // Money-sensitive: manager/admin only.
 export async function GET(req: NextRequest) {
   try {
@@ -26,7 +24,7 @@ export async function GET(req: NextRequest) {
     const storeId = user.role === "ADMIN" ? requestedStore : scoped;
     const noStoreAssigned = scoped === "__none__";
 
-    // A bill counts for the period of its purchase order's date, regardless
+    // A bill counts for the period of its invoice (bill) date, regardless
     // of when it was due or paid.
     const where: Prisma.BillWhereInput = { status: "PAID" };
     if (storeId) where.storeId = storeId;
@@ -72,7 +70,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const bills = allPaidBills.filter((b) => {
-      const effective = b.po?.poDate ?? b.billDate;
+      const effective = b.billDate;
       return !!effective && effective >= from && effective <= to;
     });
 
@@ -168,7 +166,7 @@ export async function GET(req: NextRequest) {
           billNumber: b.billNumber,
           poId: b.po?.id ?? null,
           poNumber: b.po?.poNumber ?? null,
-          poDate: (b.po?.poDate ?? b.billDate).toISOString(),
+          poDate: b.billDate.toISOString(),
           dueDate: b.dueDate?.toISOString() ?? null,
           paidAt: b.paidAt?.toISOString() ?? null,
           amountCents: paid,
