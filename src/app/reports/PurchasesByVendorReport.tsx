@@ -80,9 +80,9 @@ export function PurchasesByVendorReport({ isAdmin }: { isAdmin: boolean }) {
             </span>
           </div>
           <p className="px-1 text-xs text-zinc-400">
-            Paid vendor bills only — an open (unpaid) bill isn&apos;t counted, and operating
-            expenses aren&apos;t included. Bills fall in the period of their purchase order date
-            (not due or paid date); a bill with no PO uses its bill date. Rebate is a percentage of amount paid, set per vendor
+            All vendor bills, paid or still open — operating
+            expenses aren&apos;t included. Bills fall in the period of their invoice (bill) date
+            (not due, paid or PO date). Rebate is a percentage of the bill amount, set per vendor
             under Vendors, minus shipping, minimum-order and drop-ship fees, and the cost of any
             item marked &ldquo;exclude from rebate&rdquo; on the product (bills with any of these
             are flagged &ldquo;partial rebate&rdquo; below). Discount saved is each bill&apos;s
@@ -96,7 +96,7 @@ export function PurchasesByVendorReport({ isAdmin }: { isAdmin: boolean }) {
             totals={data.strata.totals}
             range={range}
             scopeLabel={data.scope.allStores ? "All stores" : (data.scope.storeName ?? "")}
-            emptyLabel="No Strata purchases paid in this period."
+            emptyLabel="No Strata purchases in this period."
           />
           <VendorSection
             title="USA-FED buying group"
@@ -104,7 +104,7 @@ export function PurchasesByVendorReport({ isAdmin }: { isAdmin: boolean }) {
             totals={data.usaFed.totals}
             range={range}
             scopeLabel={data.scope.allStores ? "All stores" : (data.scope.storeName ?? "")}
-            emptyLabel="No USA-FED purchases paid in this period."
+            emptyLabel="No USA-FED purchases in this period."
           />
           <VendorSection
             title="Other vendors"
@@ -112,7 +112,7 @@ export function PurchasesByVendorReport({ isAdmin }: { isAdmin: boolean }) {
             totals={data.other.totals}
             range={range}
             scopeLabel={data.scope.allStores ? "All stores" : (data.scope.storeName ?? "")}
-            emptyLabel="No other vendors paid in this period."
+            emptyLabel="No other vendor purchases in this period."
           />
         </div>
       )}
@@ -179,8 +179,8 @@ function VendorSection({
           <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
             <tr>
               <th className="px-4 py-2">Vendor</th>
-              <th className="px-4 py-2 text-right">Bills paid</th>
-              <th className="px-4 py-2 text-right">Total paid</th>
+              <th className="px-4 py-2 text-right">Bills</th>
+              <th className="px-4 py-2 text-right">Total billed</th>
               <th className="px-4 py-2 text-right">Rebate %</th>
               <th className="px-4 py-2 text-right">Rebate amount</th>
               <th className="px-4 py-2 text-right">Discount saved</th>

@@ -6,9 +6,8 @@ import { earlyPayDiscountCents } from "@/lib/billFees";
 import { ok, toErrorResponse } from "@/lib/api";
 import { effectiveGroup, rebateBpsFor, type BuyingGroup } from "@/lib/buyingGroup";
 
-// What we've actually paid each vendor, grouped by vendor — PAID bills only
-// (an open/unpaid bill isn't money out the door yet), and only real vendor
-// bills, never operating expenses. Grouped into the period by the invoice
+// What we've bought from each vendor, grouped by vendor — every vendor bill,
+// paid or still open, and only real vendor bills, never operating expenses. Grouped into the period by the invoice
 // (bill) date — not by due date, paid date or PO date.
 // Money-sensitive: manager/admin only.
 export async function GET(req: NextRequest) {
@@ -26,7 +25,7 @@ export async function GET(req: NextRequest) {
 
     // A bill counts for the period of its invoice (bill) date, regardless
     // of when it was due or paid.
-    const where: Prisma.BillWhereInput = { status: "PAID" };
+    const where: Prisma.BillWhereInput = {};
     if (storeId) where.storeId = storeId;
 
     const [allPaidBills, stores, vendors] = await Promise.all([
