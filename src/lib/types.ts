@@ -374,6 +374,7 @@ export interface PurchaseOrder {
   poNumber: string;
   vendor: string;
   status: PurchaseOrderStatus;
+  sentAt?: string | null;
   subtotalCents: number;
   shippingCents: number;
   dropShipFeeCents: number;

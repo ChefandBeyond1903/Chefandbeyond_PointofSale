@@ -654,6 +654,8 @@ model PurchaseOrder {
   shipTo            String    @default("")
   shippingAddress   String    @default("")
   poDate            DateTime  @default(now())
+  // When the PO was last emailed to the vendor — a stamp on the row; the status stays OPEN.
+  sentAt            DateTime?
   dueDate           DateTime?
   // "", "Net 15", "Net 30", "Net 60", "Net 90", "Custom" — drives dueDate.
   terms             String    @default("")

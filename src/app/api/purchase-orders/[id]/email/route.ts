@@ -38,7 +38,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 }
 
 // Emails the purchase order — with the PO PDF attached — using the recipients,
-// subject and body as edited in the preview, then marks it SENT.
+// subject and body as edited in the preview, then stamps it as sent (it stays Open until received).
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const actor = await requireScopedRole("CASHIER", "MANAGER", "ADMIN");
@@ -65,10 +65,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       replyTo: "purchase@chefandbeyond.com",
     });
 
-    // Only a PO that hasn't progressed gets flipped to SENT.
-    if (m.po.status === "OPEN") {
-      await prisma.purchaseOrder.update({ where: { id }, data: { status: "SENT" } });
-    }
+    // Stamp the row; the status isn't changed.
+    await prisma.purchaseOrder.update({ where: { id }, data: { sentAt: new Date() } });
     return ok({ sent: true, to });
   } catch (err) {
     return toErrorResponse(err);

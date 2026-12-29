@@ -98,7 +98,7 @@ export function SendPurchaseOrderModal({
         {sent ? (
           <>
             <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
-              ✓ Sent to {to.trim()}. The purchase order is marked SENT.
+              ✓ Sent to {to.trim()}. The purchase order is stamped as sent.
             </p>
             <button onClick={() => onClose(true)} className="btn-primary mt-4 w-full">
               Done

@@ -15,7 +15,7 @@ import { matchesSearch } from "@/lib/search";
 import type { PurchaseOrder, Sale } from "@/lib/types";
 
 const STATUSES = [
-  "ALL", "OPEN", "CLOSED", "SENT", "PARTIAL", "RECEIVED", "NOT_RECEIVED", "CANCELLED",
+  "ALL", "OPEN", "CLOSED", "PARTIAL", "RECEIVED", "NOT_RECEIVED", "CANCELLED",
 ] as const;
 type StatusFilter = (typeof STATUSES)[number];
 
@@ -354,6 +354,14 @@ export function PurchaseOrdersView({
                     >
                       {STATUS_LABEL[po.status] ?? po.status}
                     </span>
+                    {po.sentAt && (
+                      <span
+                        className="ml-1.5 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700"
+                        title={`Emailed to the vendor ${new Date(po.sentAt).toLocaleString()}`}
+                      >
+                        Sent {new Date(po.sentAt).toLocaleDateString()}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-zinc-500">
                     {new Date(po.createdAt).toLocaleDateString()}

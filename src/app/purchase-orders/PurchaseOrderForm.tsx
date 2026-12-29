@@ -28,7 +28,7 @@ import type {
   Vendor,
 } from "@/lib/types";
 
-const STATUSES: PurchaseOrderStatus[] = ["OPEN", "CLOSED", "SENT", "RECEIVED", "CANCELLED"];
+const STATUSES: PurchaseOrderStatus[] = ["OPEN", "CLOSED", "RECEIVED", "CANCELLED"];
 
 // Every PO is mailed from Chef and Beyond, so the mailing address is fixed.
 const COMPANY_MAILING_ADDRESS =
@@ -670,7 +670,7 @@ export function PurchaseOrderForm({
     setSaving(true);
     setError(null);
     try {
-      // "Preview and send" saves as-is; the PO only becomes SENT once the email actually goes out.
+      // "Preview and send" saves as-is; the PO is only stamped as sent once the email actually goes out.
       const payload = buildPayload(undefined);
       let saved: { id: string; poNumber: string };
       if (isEdit) {
