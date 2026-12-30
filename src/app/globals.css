@@ -285,8 +285,14 @@ body {
   body:has(#receipt) #receipt.receipt-full img {
     height: 56px;
   }
+  /* Paychecks on pre-printed stock: a full Letter sheet, edge to edge, so
+     every field lands where the check expects it. */
+  body:has(#receipt) #receipt.receipt-check {
+    width: 8.5in;
+    overflow: visible;
+  }
   /* No class yet (older callers) → behave like the thermal roll. */
-  body:has(#receipt) #receipt:not(.receipt-full):not(.receipt-thermal) {
+  body:has(#receipt) #receipt:not(.receipt-full):not(.receipt-thermal):not(.receipt-check) {
     width: 80mm;
   }
 

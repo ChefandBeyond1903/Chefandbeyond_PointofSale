@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { formatMoney } from "@/lib/money";
 import { formatDateOnly } from "@/lib/date";
+import { CheckSheet, type Ytd } from "./CheckSheet";
 
 export type PrintEntry = {
   id: string;
+  employeeId: string;
   nameSnapshot: string;
   payType: string;
   rateCents: number;
@@ -34,20 +37,58 @@ export type PrintRun = {
 
 const hrs = (x100: number) => (x100 / 100).toFixed(2);
 
+/** This calendar year's totals for one employee, up to and including this run. */
+function ytdFor(history: PrintRun[], run: PrintRun, employeeId: string): Ytd {
+  const t = { grossCents: 0, fedWithholdingCents: 0, ssEmployeeCents: 0, medicareCents: 0, netPayCents: 0 };
+  for (const r of history) {
+    if (r.payDate.slice(0, 4) !== run.payDate.slice(0, 4) || r.payDate > run.payDate) continue;
+    for (const e of r.entries) {
+      if (e.employeeId !== employeeId) continue;
+      t.grossCents += e.grossCents;
+      t.fedWithholdingCents += e.fedWithholdingCents;
+      t.ssEmployeeCents += e.ssEmployeeCents;
+      t.medicareCents += e.medicareEmployeeCents + e.addlMedicareCents;
+      t.netPayCents += e.netPayCents;
+    }
+  }
+  return t;
+}
+
+/** Printer alignment for checks, in inches, remembered on this computer. */
+function savedNudge(): { x: string; y: string } {
+  try {
+    return JSON.parse(localStorage.getItem("cbpos-check-nudge") ?? "") as { x: string; y: string };
+  } catch {
+    return { x: "0", y: "0" };
+  }
+}
+
 /**
  * Print-ready pay stubs (one per page) followed by a payroll register that
- * totals what the employer owes on top. Reuses the invoice print plumbing: the
+ * totals what the employer owes on top, or paychecks on pre-printed check
+ * stock. Reuses the invoice print plumbing: the
  * #receipt target is the only thing that prints.
  */
 export function PayrollPrintModal({
   run,
+  history,
   companyName,
   onClose,
 }: {
   run: PrintRun;
+  /** Every saved run, for year-to-date totals. */
+  history: PrintRun[];
   companyName: string;
   onClose: () => void;
 }) {
+  const [mode, setMode] = useState<"stubs" | "checks">("stubs");
+  const [who, setWho] = useState("");
+  const [nudge, setNudge] = useState(savedNudge);
+  const shown = who ? run.entries.filter((e) => e.employeeId === who) : run.entries;
+  const moveCheck = (next: { x: string; y: string }) => {
+    setNudge(next);
+    localStorage.setItem("cbpos-check-nudge", JSON.stringify(next));
+  };
   const sum = (f: (e: PrintEntry) => number) => run.entries.reduce((s, e) => s + f(e), 0);
   const employerTotal = sum((e) => e.ssEmployerCents + e.medicareEmployerCents + e.futaCents + e.sutaCents);
 
@@ -60,12 +101,63 @@ export function PayrollPrintModal({
       }}
     >
       <div
-        className="receipt-modal-card card max-h-[92vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-6"
+        className="receipt-modal-card card max-h-[92vh] w-full max-w-4xl overflow-y-auto p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="receipt-modal-inner w-full">
+          <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+            <select className="input h-9 w-auto" value={mode} onChange={(e) => setMode(e.target.value as "stubs" | "checks")} aria-label="What to print">
+              <option value="stubs">Pay stubs</option>
+              <option value="checks">Checks</option>
+            </select>
+            <select className="input h-9 w-auto" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Employee">
+              <option value="">All employees</option>
+              {run.entries.map((e) => (
+                <option key={e.id} value={e.employeeId}>
+                  {e.nameSnapshot}
+                </option>
+              ))}
+            </select>
+            {mode === "checks" && (
+              <>
+                {(["x", "y"] as const).map((k) => (
+                  <label key={k} className="flex items-center gap-1 text-xs text-zinc-500">
+                    {k === "x" ? "Move right (in)" : "Move down (in)"}
+                    <input
+                      type="number"
+                      step="0.05"
+                      className="input h-9 w-20"
+                      value={nudge[k]}
+                      onChange={(e) => moveCheck({ ...nudge, [k]: e.target.value })}
+                    />
+                  </label>
+                ))}
+                <p className="w-full text-xs text-zinc-500">
+                  For pre-printed voucher checks (check on top). Print at 100% scale, and test on plain paper first.
+                </p>
+              </>
+            )}
+          </div>
+
+          {mode === "checks" ? (
+            <div id="receipt" className="receipt-check overflow-x-auto">
+              {shown.map((e, i) => (
+                <CheckSheet
+                  key={e.id}
+                  run={run}
+                  entry={e}
+                  ytd={ytdFor(history, run, e.employeeId)}
+                  companyName={companyName}
+                  dx={parseFloat(nudge.x) || 0}
+                  dy={parseFloat(nudge.y) || 0}
+                  last={i === shown.length - 1}
+                />
+              ))}
+            </div>
+          ) : (
           <div id="receipt" className="receipt-full text-sm">
-            {run.entries.map((e) => {
+            {shown.map((e) => {
+              const ytd = ytdFor(history, run, e.employeeId);
               const deductions =
                 e.fedWithholdingCents + e.ssEmployeeCents + e.medicareEmployeeCents + e.addlMedicareCents;
               return (
@@ -102,6 +194,11 @@ export function PayrollPrintModal({
                       <Line label="Net pay" value={e.netPayCents} bold top />
                     </tbody>
                   </table>
+                  <p className="mt-2 text-xs text-zinc-600">
+                    Year to date: gross {formatMoney(ytd.grossCents)} · federal tax {formatMoney(ytd.fedWithholdingCents)} ·
+                    Social Security {formatMoney(ytd.ssEmployeeCents)} · Medicare {formatMoney(ytd.medicareCents)} · net{" "}
+                    {formatMoney(ytd.netPayCents)}
+                  </p>
                   <p className="mt-3 text-[11px] text-zinc-400">
                     Tennessee has no state income tax on wages. Employer contributions (matching Social
                     Security and Medicare, unemployment) are paid by the company and are not deducted from
@@ -111,6 +208,7 @@ export function PayrollPrintModal({
               );
             })}
 
+            {!who && (
             <div>
               <h2 className="text-lg font-bold">Payroll register — {companyName}</h2>
               <p className="text-xs text-zinc-500">
@@ -163,7 +261,9 @@ export function PayrollPrintModal({
                 Employer taxes = matching Social Security + Medicare + federal and Tennessee unemployment.
               </p>
             </div>
+            )}
           </div>
+          )}
 
           <div className="mt-4 flex gap-2">
             <button onClick={() => window.print()} className="btn-secondary flex-1">

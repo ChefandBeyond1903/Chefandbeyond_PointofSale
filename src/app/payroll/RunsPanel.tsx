@@ -164,7 +164,7 @@ export function RunsPanel({ companyName }: { companyName: string }) {
           </tbody>
         </table>
       </div>
-      {printRun && <PayrollPrintModal run={printRun} companyName={companyName} onClose={() => setPrintRun(null)} />}
+      {printRun && <PayrollPrintModal run={printRun} history={runs} companyName={companyName} onClose={() => setPrintRun(null)} />}
     </div>
   );
 }
