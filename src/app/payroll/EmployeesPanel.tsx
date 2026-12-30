@@ -148,7 +148,7 @@ export function EmployeesPanel({ companyName, onChanged }: { companyName: string
                   </td>
                   <td className="px-4 py-2 text-right">
                     <button className="btn-ghost text-xs" onClick={() => setStubsFor(e)}>
-                      Pay stubs
+                      Stubs &amp; checks
                     </button>
                     <button className="btn-ghost text-xs" onClick={() => setDraft(e)}>
                       Edit

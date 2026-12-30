@@ -55,7 +55,7 @@ export function ytdFor(history: PrintRun[], run: PrintRun, employeeId: string): 
 }
 
 /** Printer alignment for checks, in inches, remembered on this computer. */
-function savedNudge(): { x: string; y: string } {
+export function savedNudge(): { x: string; y: string } {
   try {
     return JSON.parse(localStorage.getItem("cbpos-check-nudge") ?? "") as { x: string; y: string };
   } catch {
@@ -85,10 +85,6 @@ export function PayrollPrintModal({
   const [who, setWho] = useState("");
   const [nudge, setNudge] = useState(savedNudge);
   const shown = who ? run.entries.filter((e) => e.employeeId === who) : run.entries;
-  const moveCheck = (next: { x: string; y: string }) => {
-    setNudge(next);
-    localStorage.setItem("cbpos-check-nudge", JSON.stringify(next));
-  };
   const sum = (f: (e: PrintEntry) => number) => run.entries.reduce((s, e) => s + f(e), 0);
   const employerTotal = sum((e) => e.ssEmployerCents + e.medicareEmployerCents + e.futaCents + e.sutaCents);
 
@@ -118,25 +114,7 @@ export function PayrollPrintModal({
                 </option>
               ))}
             </select>
-            {mode === "checks" && (
-              <>
-                {(["x", "y"] as const).map((k) => (
-                  <label key={k} className="flex items-center gap-1 text-xs text-zinc-500">
-                    {k === "x" ? "Move right (in)" : "Move down (in)"}
-                    <input
-                      type="number"
-                      step="0.05"
-                      className="input h-9 w-20"
-                      value={nudge[k]}
-                      onChange={(e) => moveCheck({ ...nudge, [k]: e.target.value })}
-                    />
-                  </label>
-                ))}
-                <p className="w-full text-xs text-zinc-500">
-                  For pre-printed voucher checks (check on top). Print at 100% scale, and test on plain paper first.
-                </p>
-              </>
-            )}
+            {mode === "checks" && <CheckAlignment nudge={nudge} onChange={setNudge} />}
           </div>
 
           {mode === "checks" ? (
@@ -236,6 +214,38 @@ export function PayrollPrintModal({
       </div>
     </div>,
     document.body,
+  );
+}
+
+export function CheckAlignment({
+  nudge,
+  onChange,
+}: {
+  nudge: { x: string; y: string };
+  onChange: (next: { x: string; y: string }) => void;
+}) {
+  const move = (next: { x: string; y: string }) => {
+    onChange(next);
+    localStorage.setItem("cbpos-check-nudge", JSON.stringify(next));
+  };
+  return (
+    <>
+      {(["x", "y"] as const).map((k) => (
+        <label key={k} className="flex items-center gap-1 text-xs text-zinc-500">
+          {k === "x" ? "Move right (in)" : "Move down (in)"}
+          <input
+            type="number"
+            step="0.05"
+            className="input h-9 w-20"
+            value={nudge[k]}
+            onChange={(e) => move({ ...nudge, [k]: e.target.value })}
+          />
+        </label>
+      ))}
+      <p className="w-full text-xs text-zinc-500">
+        For pre-printed voucher checks (check on top). Print at 100% scale, and test on plain paper first.
+      </p>
+    </>
   );
 }
 
