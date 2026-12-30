@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCentral } from "@/lib/date";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/client";
@@ -169,6 +170,14 @@ export function QuotesView({
                     )}
                     <td className="px-4 py-2.5">
                       <QuoteStatusPill status={q.status} />
+                      {q.emailLogs?.[0] && (
+                        <span
+                          className="ml-1.5 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700"
+                          title="Last emailed to the customer"
+                        >
+                          Emailed {formatCentral(q.emailLogs[0].createdAt)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium tabular-nums">
                       {formatMoney(q.totalCents)}

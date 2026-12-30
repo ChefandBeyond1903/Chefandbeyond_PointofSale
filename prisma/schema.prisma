@@ -88,6 +88,7 @@ model User {
   salesCredited      Sale[]             @relation("SaleSalesperson")
   salePayments       SalePayment[]      @relation("SalePaymentCreatedBy")
   saleEmailLogs      SaleEmailLog[]     @relation("SaleEmailLogSentBy")
+  quoteEmailLogs     QuoteEmailLog[]    @relation("QuoteEmailLogSentBy")
   saleRefunds        SaleRefund[]       @relation("SaleRefundCreatedBy")
   storeCreditEntries StoreCreditEntry[] @relation("StoreCreditEntryCreatedBy")
   shifts             Shift[]
@@ -591,6 +592,7 @@ model Quote {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
   items     QuoteItem[]
+  emailLogs QuoteEmailLog[]
 
   @@index([createdAt])
   @@index([customerId])
@@ -1025,6 +1027,22 @@ model CardReader {
 
 /// A log of every invoice email attempted through Brevo — who sent it, to
 /// whom, when, and whether Brevo accepted it.
+/// Every time a quote was emailed to a customer (or the attempt failed).
+model QuoteEmailLog {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  toEmail   String
+  subject   String   @default("")
+  status    String   @default("SENT") // SENT | FAILED
+  error     String   @default("")
+  sentById  String?
+  sentBy    User?    @relation("QuoteEmailLogSentBy", fields: [sentById], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([quoteId, createdAt])
+}
+
 model SaleEmailLog {
   id        String   @id @default(cuid())
   saleId    String

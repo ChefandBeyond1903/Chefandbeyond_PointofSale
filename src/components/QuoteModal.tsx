@@ -13,6 +13,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { WebsiteAddModal } from "@/components/WebsiteAddModal";
 import { WebsiteHitList } from "@/components/WebsiteHitList";
 import { phoneDigits, formatPhone } from "@/lib/phone";
+import { formatCentral } from "@/lib/date";
 import type { Company, Customer, QuoteDetail } from "@/lib/types";
 
 type ProductLite = { id: string; name: string; sku: string; priceCents: number };
@@ -392,6 +393,19 @@ export function QuoteModal({
                   {quote.createdBy ? ` · ${quote.createdBy.name}` : ""}
                   {quote.storeNameSnapshot ? ` · ${quote.storeNameSnapshot}` : ""}
                 </p>
+                {!!quote.emailLogs?.length && (
+                  <ul className="mt-1 space-y-0.5 text-xs text-zinc-600">
+                    {quote.emailLogs.map((l, i) => (
+                      <li key={l.id ?? i}>
+                        <span className={l.status === "FAILED" ? "font-medium text-red-600" : "font-medium text-blue-700"}>
+                          {l.status === "FAILED" ? "Email failed" : "Emailed"}
+                        </span>{" "}
+                        to {l.toEmail} · {formatCentral(l.createdAt)}
+                        {l.sentBy?.name ? ` · by ${l.sentBy.name}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {quote.customerCompanySnapshot || quote.customerNameSnapshot ? (
                   <p className="mt-1 text-sm">
                     <span className="text-zinc-400">For </span>
@@ -824,7 +838,10 @@ export function QuoteModal({
           saleId={quote.id}
           label={`Q-${quote.number}`}
           defaultTo={quote.customerEmailSnapshot ?? ""}
-          onClose={() => setEmailing(false)}
+          onClose={() => {
+            setEmailing(false);
+            load(); // show the new "Emailed" stamp
+          }}
         />
       )}
     </div>

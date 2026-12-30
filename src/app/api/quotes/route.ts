@@ -48,6 +48,8 @@ export async function GET(req: NextRequest) {
       include: {
         createdBy: { select: { id: true, name: true } },
         customer: { select: { id: true, name: true } },
+        // Latest successful email, for the "Emailed" stamp on the list.
+        emailLogs: { where: { status: "SENT" }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       },
     });
     return ok({ quotes });

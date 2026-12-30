@@ -32,6 +32,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
         customer: { select: { id: true, name: true } },
         createdBy: { select: { id: true, name: true } },
         convertedSale: { select: { id: true, number: true, status: true } },
+        emailLogs: {
+          orderBy: { createdAt: "desc" },
+          include: { sentBy: { select: { name: true } } },
+        },
       },
     });
     if (!quote) throw new HttpError(404, "Quote not found");

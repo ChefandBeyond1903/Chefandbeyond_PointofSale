@@ -633,6 +633,14 @@ export interface Quote {
   convertedSaleId?: string | null;
   convertedSale?: { id: string; number: number; status: string } | null;
   convertedAt?: string | null;
+  emailLogs?: {
+    id?: string;
+    toEmail?: string;
+    status?: "SENT" | "FAILED";
+    error?: string;
+    createdAt: string;
+    sentBy?: { name: string } | null;
+  }[];
   createdAt: string;
   items: QuoteItem[];
 }

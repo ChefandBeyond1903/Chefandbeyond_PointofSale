@@ -74,10 +74,17 @@ export async function POST(req: NextRequest, { params }: Params) {
       specInfo = { included: r.sheets.length, missing: r.missing, asLinks };
     }
 
+    const subject = `Quote Q-${quote.number} from ${storeName}`;
+    // Log every attempt (sent or failed) — a logging hiccup never blocks the email.
+    const log = (status: "SENT" | "FAILED", error = "") =>
+      prisma.quoteEmailLog
+        .create({ data: { quoteId: id, toEmail: to, subject, status, error, sentById: actor.id } })
+        .catch(() => {});
+    try {
     await sendBrevoEmail({
       to: [to],
       bcc: ["sales@chefandbeyond.com"],
-      subject: `Quote Q-${quote.number} from ${storeName}`,
+      subject,
       html: buildInvoiceEmailHtml({
         sale,
         company,
@@ -93,6 +100,11 @@ export async function POST(req: NextRequest, { params }: Params) {
       ],
       replyTo,
     });
+    } catch (err) {
+      await log("FAILED", err instanceof Error ? err.message : "Unknown error");
+      throw err;
+    }
+    await log("SENT");
     return ok({ sent: true, specSheets: specInfo });
   } catch (err) {
     return toErrorResponse(err);
