@@ -1,12 +1,16 @@
 const COPY: Record<string, { title: string; body: string }> = {
   success: {
-    title: "Payment received",
-    body: "Thank you! Your payment went through — a receipt is on its way from Stripe.",
+    title: "Payment submitted",
+    body: "Thank you! Your payment was submitted. Bank (ACH) payments take a few business days to clear.",
   },
   paid: { title: "Already paid", body: "This invoice has been paid in full. Thank you!" },
   deposit: {
     title: "Deposit already received",
     body: "A payment has been recorded since this link was sent. Please contact us to pay the rest.",
+  },
+  processing: {
+    title: "Payment already on the way",
+    body: "A bank payment for this invoice is still clearing. There's nothing more you need to do.",
   },
   cancelled: {
     title: "Payment cancelled",

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { stripe, stripeConfigured } from "@/lib/stripe";
-import { verifyPayToken } from "@/lib/payLink";
+import { verifyPayToken, type PayMethod } from "@/lib/payLink";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -17,7 +17,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const deposit = q.has("a")
     ? { amountCents: Number(q.get("a")), paidBeforeCents: Number(q.get("p")) }
     : undefined;
-  if (!stripeConfigured() || !verifyPayToken(id, q.get("t"), deposit)) {
+  const method = (q.get("m") ?? undefined) as PayMethod | undefined; // checked by the signature
+  if (!stripeConfigured() || !verifyPayToken(id, q.get("t"), deposit, method)) {
     return back("invalid");
   }
   const sale = await prisma.sale.findUnique({
@@ -42,8 +43,17 @@ export async function GET(req: NextRequest, { params }: Params) {
 
   const label = sale.websiteOrderNumber || `#${sale.number}`;
   try {
+    // A bank payment takes days to clear and isn't on the invoice until then —
+    // don't let the customer pay a second time while one is in flight.
+    const pending = await stripe()
+      .paymentIntents.search({ query: `metadata['saleId']:'${sale.id}' AND status:'processing'`, limit: 1 })
+      .catch(() => null);
+    if (pending?.data.length) return back("processing");
+
     const session = await stripe().checkout.sessions.create({
       mode: "payment",
+      // No restriction = whatever is switched on in the Stripe Dashboard.
+      ...(method ? { payment_method_types: [method === "bank" ? ("us_bank_account" as const) : ("card" as const)] } : {}),
       line_items: [
         {
           quantity: 1,

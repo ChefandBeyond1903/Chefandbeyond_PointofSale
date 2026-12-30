@@ -18,7 +18,9 @@ const bodySchema = z.object({
   message: z.string().trim().max(2000).optional(),
   reminder: z.boolean().optional(),
   // Ask for a deposit rather than the whole balance (Stripe's minimum is $0.50).
-  depositCents: z.number().int().min(50, "The smallest card payment is $0.50").optional(),
+  depositCents: z.number().int().min(50, "The smallest online payment is $0.50").optional(),
+  // Which ways the Pay button accepts; "none" leaves the button off.
+  payMethods: z.enum(["any", "card", "bank", "none"]).default("any"),
 });
 
 // Whether outgoing email is set up — lets the UI say so before anyone tries —
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const actor = await requireScopedUser();
     const { id } = await params;
-    const { to, message, reminder, depositCents } = bodySchema.parse(await req.json());
+    const { to, message, reminder, depositCents, payMethods } = bodySchema.parse(await req.json());
 
     const sale = await prisma.sale.findUnique({
       where: { id },
@@ -70,12 +72,14 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // "Pay now" button — only when Stripe and its webhook are both set up, so a
     // payment made through it is always recorded back on the invoice.
+    const method = payMethods === "card" || payMethods === "bank" ? payMethods : undefined;
     const payUrl =
+      payMethods !== "none" &&
       sale.status === "INVOICED" &&
       sale.totalCents - sale.amountPaidCents > 0 &&
       stripeConfigured() &&
       process.env.STRIPE_WEBHOOK_SECRET
-        ? payLinkFor(req.nextUrl.origin, sale.id, deposit)
+        ? payLinkFor(req.nextUrl.origin, sale.id, deposit, method)
         : undefined;
     if (deposit && !payUrl) throw new HttpError(400, "Online payments aren't set up, so a deposit can't be requested.");
 
@@ -102,6 +106,7 @@ export async function POST(req: NextRequest, { params }: Params) {
           payUrl,
           reminder,
           depositCents: deposit?.amountCents,
+          payMethod: method,
           heading: reminder ? "Payment reminder" : undefined,
         }),
         attachments: [

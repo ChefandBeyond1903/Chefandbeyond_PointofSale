@@ -102,8 +102,10 @@ export function buildInvoiceEmailHtml(opts: {
   reminder?: boolean;
   /** Ask for this deposit instead of the whole balance. */
   depositCents?: number;
+  /** How the Pay button is limited, for the line under it. */
+  payMethod?: "card" | "bank";
 }): string {
-  const { sale, company, message, logoUrl, payUrl, heading, quote, reminder, depositCents } = opts;
+  const { sale, company, message, logoUrl, payUrl, heading, quote, reminder, depositCents, payMethod } = opts;
   const isQuote = !!quote;
   const storeName = sale.storeNameSnapshot || company?.name || "Chef and Beyond";
   const address = sale.storeAddressSnapshot || company?.address || "";
@@ -193,7 +195,7 @@ ${logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(company?.name || "Chef and Be
 ${isQuote ? `<div style="margin-top:10px;color:#52525b;">Valid until <strong>${quote!.validUntil.toLocaleDateString("en-US", { timeZone: "America/Chicago" })}</strong></div>` : `<div style="margin-top:10px;color:#52525b;">Total <strong>${formatMoney(sale.totalCents)}</strong>${sale.dueDate ? ` &nbsp;·&nbsp; Due <strong>${dateOnly(sale.dueDate)}</strong>` : ""}</div>`}
 <div style="margin-top:4px;color:#8b93a1;font-size:12px;">${isQuote ? "Quote" : "Invoice"} ${esc(invoiceLabel(sale))} · ${sale.createdAt.toLocaleDateString("en-US", { timeZone: "America/Chicago" })}${sale.termsSnapshot ? ` · ${esc(sale.termsSnapshot)}` : ""}</div>
 ${isDeposit ? `<div style="margin-top:14px;font-size:16px;color:${NAVY};">Deposit requested: <strong>${formatMoney(payNow)}</strong></div>` : ""}
-${owing && payUrl ? `<div style="margin-top:20px;"><a href="${esc(payUrl)}" style="display:inline-block;background:${GREEN};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:999px;">Pay ${formatMoney(payNow)}${isDeposit ? " deposit" : ""} now</a><div style="margin-top:8px;font-size:11px;color:#8b93a1;">Secure card payment powered by Stripe</div></div>` : ""}
+${owing && payUrl ? `<div style="margin-top:20px;"><a href="${esc(payUrl)}" style="display:inline-block;background:${GREEN};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:999px;">Pay ${formatMoney(payNow)}${isDeposit ? " deposit" : ""} now</a><div style="margin-top:8px;font-size:11px;color:#8b93a1;">Secure ${payMethod === "bank" ? "bank (ACH) " : payMethod === "card" ? "card " : ""}payment powered by Stripe</div></div>` : ""}
 </div>
 </div>
 

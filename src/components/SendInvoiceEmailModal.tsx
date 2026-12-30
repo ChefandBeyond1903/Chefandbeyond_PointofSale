@@ -32,6 +32,9 @@ export function SendInvoiceEmailModal({
   const [message, setMessage] = useState("");
   const [balance, setBalance] = useState(0);
   const [deposit, setDeposit] = useState(0); // 0 = ask for the whole balance
+  const [card, setCard] = useState(true);
+  const [bank, setBank] = useState(true);
+  const payMethods = card && bank ? "any" : card ? "card" : bank ? "bank" : "none";
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -59,7 +62,8 @@ export function SendInvoiceEmailModal({
           to: to.trim(),
           message: message.trim() || undefined,
           ...(reminder ? { reminder: true } : {}),
-          ...(deposit ? { depositCents: deposit } : {}),
+          ...(balance > 0 ? { payMethods } : {}),
+          ...(deposit && payMethods !== "none" ? { depositCents: deposit } : {}),
           ...(kind === "quote" && specSheets ? { specSheets: true } : {}),
         }),
       });
@@ -122,10 +126,23 @@ export function SendInvoiceEmailModal({
             />
             {balance > 0 && (
               <>
+                <p className="label mt-3">Customer can pay by</p>
+                <div className="flex gap-4 text-sm">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={card} onChange={(e) => setCard(e.target.checked)} />
+                    Credit / debit card
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={bank} onChange={(e) => setBank(e.target.checked)} />
+                    Bank (ACH)
+                  </label>
+                </div>
                 <label className="label mt-3">Deposit amount (optional)</label>
                 <MoneyInput cents={deposit} onCentsChange={setDeposit} placeholder="Leave blank for full balance" />
                 <p className="mt-1 text-xs text-zinc-500">
-                  {deposit > balance
+                  {payMethods === "none"
+                    ? "No Pay button will be in the email."
+                    : deposit > balance
                     ? `That's more than the ${formatMoney(balance)} owed.`
                     : `The Pay button will charge ${formatMoney(deposit || balance)} of ${formatMoney(balance)} owed.`}
                 </p>

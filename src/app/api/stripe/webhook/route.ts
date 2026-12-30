@@ -7,7 +7,9 @@ import { sendPaidInvoiceEmail } from "@/lib/paidInvoiceEmail";
 import { formatMoney } from "@/lib/money";
 
 // Stripe → POS. When a customer pays an invoice through its email "Pay now"
-// button (Checkout), record that payment against the invoice. Only handles
+// button (Checkout), record that payment against the invoice. Bank (ACH)
+// payments complete Checkout "unpaid" and are recorded only when they clear
+// (async_payment_succeeded). Only handles
 // sessions we created (metadata.kind === "invoice-pay"); everything else the
 // shared Stripe account sends (e.g. the web store) is ignored.
 export async function POST(req: NextRequest) {
@@ -24,11 +26,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Bad signature" }, { status: 400 });
   }
 
-  if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
+  if (
+    event.type !== "checkout.session.completed" &&
+    event.type !== "checkout.session.async_payment_succeeded" &&
+    event.type !== "checkout.session.async_payment_failed"
+  ) {
     return NextResponse.json({ received: true });
   }
   const session = event.data.object as Stripe.Checkout.Session;
-  if (session.metadata?.kind !== "invoice-pay" || session.payment_status !== "paid") {
+  if (session.metadata?.kind !== "invoice-pay") {
+    return NextResponse.json({ received: true });
+  }
+  if (session.payment_status !== "paid") {
+    // A bank payment that is still clearing, or bounced: tell the managers.
+    const failed = event.type === "checkout.session.async_payment_failed";
+    const s = await prisma.sale
+      .findUnique({ where: { id: session.metadata.saleId }, select: { number: true, websiteOrderNumber: true } })
+      .catch(() => null);
+    if (s) {
+      await notifyPayment({
+        title: `Bank payment ${failed ? "FAILED" : "started"}: ${formatMoney(session.amount_total ?? 0)}`,
+        body: `Invoice ${s.websiteOrderNumber || `#${s.number}`}: ${failed ? "the money did not arrive." : "not paid yet — it takes a few business days to clear."}`,
+        url: "/",
+      });
+    }
     return NextResponse.json({ received: true });
   }
   const saleId = session.metadata.saleId;
@@ -51,9 +72,17 @@ export async function POST(req: NextRequest) {
 
   let cardBrand = "";
   let cardLast4 = "";
+  let method = "CARD";
+  let bank = "";
   try {
     const intent = await stripe().paymentIntents.retrieve(intentId, { expand: ["latest_charge"] });
     const charge = intent.latest_charge && typeof intent.latest_charge === "object" ? intent.latest_charge : null;
+    // Bank payments are kept apart from cards, so no card fee is counted on them.
+    const account = charge?.payment_method_details?.us_bank_account;
+    if (account) {
+      method = "ACH";
+      bank = ` (${account.bank_name ?? "bank"} ••••${account.last4 ?? ""})`;
+    }
     const card = charge?.payment_method_details?.card;
     cardBrand = card?.brand ? card.brand.charAt(0).toUpperCase() + card.brand.slice(1) : "";
     cardLast4 = card?.last4 ?? "";
@@ -71,16 +100,16 @@ export async function POST(req: NextRequest) {
       data: {
         saleId: sale.id,
         amountCents,
-        method: "CARD",
+        method,
         paidAt,
         isDeposit: !settled,
         createdById: sale.cashierId,
         stripePaymentIntentId: intentId,
         cardBrand,
         cardLast4,
-        note: overpaid
-          ? "Paid online via email Pay now link — NOTE: exceeded the balance owed, review/refund the difference"
-          : "Paid online via email Pay now link",
+        note:
+          `Paid online via email Pay now link${bank}` +
+          (overpaid ? " — NOTE: exceeded the balance owed, review/refund the difference" : ""),
       },
     });
     await tx.sale.update({
@@ -91,7 +120,7 @@ export async function POST(req: NextRequest) {
           ? {
               status: "COMPLETED",
               paidAt,
-              paymentMethod: "CARD",
+              paymentMethod: method,
               checkNumber: "",
               tenderedCents: amountCents,
               changeCents: 0,
