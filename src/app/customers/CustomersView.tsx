@@ -9,6 +9,7 @@ import { formatDateOnly } from "@/lib/date";
 import { MoneyInput } from "@/components/MoneyInput";
 import { PhoneInput } from "@/components/PhoneInput";
 import { InvoiceModal } from "@/components/InvoiceModal";
+import { CustomerFormQrModal } from "@/components/CustomerFormQrModal";
 import { CUSTOMER_TYPES, TAX_EXEMPT_REASONS } from "@/lib/customerLists";
 import { SaleStatusPill } from "@/components/SaleStatusPill";
 import { ListHeader, SearchBox, FilterToggle } from "@/components/ListToolbar";
@@ -83,7 +84,7 @@ export function CustomersView({
   isAdmin?: boolean;
   storeId?: string;
 }) {
-  const [formLinkCopied, setFormLinkCopied] = useState(false);
+  const [formQrOpen, setFormQrOpen] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [q, setQ] = useState("");
   const [owesOnly, setOwesOnly] = useState(false);
@@ -429,16 +430,10 @@ export function CustomersView({
         <button
           type="button"
           className="btn-secondary ml-auto"
-          title="A page with just the customer information form — no menus. Copy the link, or open it to hand a customer your phone or tablet."
-          onClick={async () => {
-            const url = `${window.location.origin}/customer-form${storeId ? `?store=${encodeURIComponent(storeId)}` : ""}`;
-            try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked — the form still opens */ }
-            setFormLinkCopied(true);
-            setTimeout(() => setFormLinkCopied(false), 2500);
-            window.open(url, "_blank", "noopener");
-          }}
+          title="QR code and link for the customer information form — customers fill it out on their own phone"
+          onClick={() => setFormQrOpen(true)}
         >
-          {formLinkCopied ? "Link copied ✓" : "Customer form"}
+          Customer form / QR
         </button>
         {canManage ? (
           <button onClick={() => setDraft({ ...emptyDraft })} className="btn-primary">
@@ -1068,6 +1063,8 @@ export function CustomersView({
           isAdmin={isAdmin}
         />
       )}
+
+      {formQrOpen && <CustomerFormQrModal storeId={storeId} onClose={() => setFormQrOpen(false)} />}
     </div>
   );
 }

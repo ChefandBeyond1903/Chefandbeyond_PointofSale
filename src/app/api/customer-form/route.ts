@@ -23,6 +23,7 @@ const schema = z.object({
   zip: z.string().trim().max(12).default(""),
   taxExemptClaim: z.boolean().default(false),
   notes: z.string().trim().max(1000).default(""),
+  lang: z.enum(["en", "es"]).default("en"),
   // Hidden field a person never fills in — bots do.
   website: z.string().default(""),
 });
@@ -71,6 +72,7 @@ export async function POST(req: NextRequest) {
     const state = f.state.toUpperCase();
     const notes = [
       `Added by the customer on the sign-up form, ${new Date().toLocaleDateString("en-US")}.`,
+      f.lang === "es" ? "Prefers Spanish (prefiere español)." : "",
       f.taxExemptClaim ? "Says they are sales-tax exempt — collect a certificate before ringing tax-free." : "",
       f.notes,
     ]
