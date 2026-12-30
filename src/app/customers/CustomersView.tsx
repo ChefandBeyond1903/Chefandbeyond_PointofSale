@@ -77,10 +77,13 @@ function certExpired(iso: string | null | undefined): boolean {
 export function CustomersView({
   canManage = true,
   isAdmin = false,
+  storeId = "",
 }: {
   canManage?: boolean;
   isAdmin?: boolean;
+  storeId?: string;
 }) {
+  const [formLinkCopied, setFormLinkCopied] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [q, setQ] = useState("");
   const [owesOnly, setOwesOnly] = useState(false);
@@ -423,8 +426,22 @@ export function CustomersView({
         >
           Owes money{owingCount > 0 ? ` (${owingCount})` : ""}
         </FilterToggle>
+        <button
+          type="button"
+          className="btn-secondary ml-auto"
+          title="A page with just the customer information form — no menus. Copy the link, or open it to hand a customer your phone or tablet."
+          onClick={async () => {
+            const url = `${window.location.origin}/customer-form${storeId ? `?store=${encodeURIComponent(storeId)}` : ""}`;
+            try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked — the form still opens */ }
+            setFormLinkCopied(true);
+            setTimeout(() => setFormLinkCopied(false), 2500);
+            window.open(url, "_blank", "noopener");
+          }}
+        >
+          {formLinkCopied ? "Link copied ✓" : "Customer form"}
+        </button>
         {canManage ? (
-          <button onClick={() => setDraft({ ...emptyDraft })} className="btn-primary ml-auto">
+          <button onClick={() => setDraft({ ...emptyDraft })} className="btn-primary">
             + New customer
           </button>
         ) : (

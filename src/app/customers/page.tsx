@@ -9,6 +9,7 @@ export default async function CustomersPage() {
     <CustomersView
       canManage={user.role !== "CASHIER"}
       isAdmin={user.role === "ADMIN"}
+      storeId={user.storeId ?? ""}
     />
   );
 }

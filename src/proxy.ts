@@ -14,6 +14,9 @@ const PUBLIC_PATHS = [
   "/api/pay",
   "/pay",
   "/api/stripe/webhook",
+  // Customer sign-up form (handed to a customer on a phone; can only add a customer).
+  "/customer-form",
+  "/api/customer-form",
   // The installable-app files must load without a session (the browser fetches
   // them outside the page's cookies in some cases).
   // The website's order / purchase-order sync — authenticated by its API key.
