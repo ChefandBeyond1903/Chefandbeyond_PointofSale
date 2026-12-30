@@ -100,8 +100,10 @@ export function buildInvoiceEmailHtml(opts: {
   quote?: { validUntil: Date; finePrint: string };
   /** Word it as a payment reminder for an open invoice. */
   reminder?: boolean;
+  /** Ask for this deposit instead of the whole balance. */
+  depositCents?: number;
 }): string {
-  const { sale, company, message, logoUrl, payUrl, heading, quote, reminder } = opts;
+  const { sale, company, message, logoUrl, payUrl, heading, quote, reminder, depositCents } = opts;
   const isQuote = !!quote;
   const storeName = sale.storeNameSnapshot || company?.name || "Chef and Beyond";
   const address = sale.storeAddressSnapshot || company?.address || "";
@@ -109,6 +111,8 @@ export function buildInvoiceEmailHtml(opts: {
   const balance = balanceDueCents(sale);
   const owing = !isQuote && balance > 0;
   const name = greetingName(sale);
+  const payNow = depositCents && depositCents < balance ? depositCents : balance;
+  const isDeposit = owing && payNow < balance;
 
   const row = (label: string, value: string, bold = false, color = "#52525b") =>
     `<tr><td style="padding:4px 0;color:${color};${bold ? "font-weight:700;font-size:15px;" : ""}">${label}</td>` +
@@ -188,7 +192,8 @@ ${logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(company?.name || "Chef and Be
 <div style="font-size:38px;line-height:1.15;font-weight:800;color:${owing || isQuote ? NAVY : GREEN};margin-top:4px;">${formatMoney(isQuote ? sale.totalCents : balance)}</div>
 ${isQuote ? `<div style="margin-top:10px;color:#52525b;">Valid until <strong>${quote!.validUntil.toLocaleDateString("en-US", { timeZone: "America/Chicago" })}</strong></div>` : `<div style="margin-top:10px;color:#52525b;">Total <strong>${formatMoney(sale.totalCents)}</strong>${sale.dueDate ? ` &nbsp;·&nbsp; Due <strong>${dateOnly(sale.dueDate)}</strong>` : ""}</div>`}
 <div style="margin-top:4px;color:#8b93a1;font-size:12px;">${isQuote ? "Quote" : "Invoice"} ${esc(invoiceLabel(sale))} · ${sale.createdAt.toLocaleDateString("en-US", { timeZone: "America/Chicago" })}${sale.termsSnapshot ? ` · ${esc(sale.termsSnapshot)}` : ""}</div>
-${owing && payUrl ? `<div style="margin-top:20px;"><a href="${esc(payUrl)}" style="display:inline-block;background:${GREEN};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:999px;">Pay ${formatMoney(balance)} now</a><div style="margin-top:8px;font-size:11px;color:#8b93a1;">Secure card payment powered by Stripe</div></div>` : ""}
+${isDeposit ? `<div style="margin-top:14px;font-size:16px;color:${NAVY};">Deposit requested: <strong>${formatMoney(payNow)}</strong></div>` : ""}
+${owing && payUrl ? `<div style="margin-top:20px;"><a href="${esc(payUrl)}" style="display:inline-block;background:${GREEN};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:999px;">Pay ${formatMoney(payNow)}${isDeposit ? " deposit" : ""} now</a><div style="margin-top:8px;font-size:11px;color:#8b93a1;">Secure card payment powered by Stripe</div></div>` : ""}
 </div>
 </div>
 

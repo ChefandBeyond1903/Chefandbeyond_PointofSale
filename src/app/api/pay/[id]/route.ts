@@ -7,13 +7,17 @@ type Params = { params: Promise<{ id: string }> };
 
 // Public (no login): the customer's "Pay now" button from an invoice email.
 // Verifies the signed link, then sends them to a fresh Stripe Checkout for the
-// invoice's current balance. The payment is recorded by the Stripe webhook.
+// invoice's current balance, or for the deposit the link asks for. The payment is recorded by the Stripe webhook.
 export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const origin = req.nextUrl.origin;
   const back = (status: string) => NextResponse.redirect(`${origin}/pay/thanks?s=${status}`, 303);
 
-  if (!stripeConfigured() || !verifyPayToken(id, req.nextUrl.searchParams.get("t"))) {
+  const q = req.nextUrl.searchParams;
+  const deposit = q.has("a")
+    ? { amountCents: Number(q.get("a")), paidBeforeCents: Number(q.get("p")) }
+    : undefined;
+  if (!stripeConfigured() || !verifyPayToken(id, q.get("t"), deposit)) {
     return back("invalid");
   }
   const sale = await prisma.sale.findUnique({
@@ -32,6 +36,10 @@ export async function GET(req: NextRequest, { params }: Params) {
   const balance = sale.totalCents - sale.amountPaidCents;
   if (sale.status !== "INVOICED" || balance < 1) return back("paid");
 
+  // A deposit link only collects once.
+  if (deposit && sale.amountPaidCents > deposit.paidBeforeCents) return back("deposit");
+  const amount = deposit ? Math.min(deposit.amountCents, balance) : balance;
+
   const label = sale.websiteOrderNumber || `#${sale.number}`;
   try {
     const session = await stripe().checkout.sessions.create({
@@ -41,8 +49,8 @@ export async function GET(req: NextRequest, { params }: Params) {
           quantity: 1,
           price_data: {
             currency: "usd",
-            unit_amount: balance,
-            product_data: { name: `Invoice ${label} — balance due` },
+            unit_amount: amount,
+            product_data: { name: `Invoice ${label} — ${amount < balance ? "deposit" : "balance due"}` },
           },
         },
       ],

@@ -17,13 +17,23 @@ const bodySchema = z.object({
   to: z.string().trim().email("Enter a valid email address"),
   message: z.string().trim().max(2000).optional(),
   reminder: z.boolean().optional(),
+  // Ask for a deposit rather than the whole balance (Stripe's minimum is $0.50).
+  depositCents: z.number().int().min(50, "The smallest card payment is $0.50").optional(),
 });
 
-// Whether outgoing email is set up — lets the UI say so before anyone tries.
-export async function GET() {
+// Whether outgoing email is set up — lets the UI say so before anyone tries —
+// and what's still owed, for choosing a deposit amount.
+export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    await requireScopedUser();
-    return ok({ configured: brevoConfigured() });
+    const actor = await requireScopedUser();
+    const { id } = await params;
+    const sale = await prisma.sale.findUnique({
+      where: { id },
+      select: { storeId: true, status: true, totalCents: true, amountPaidCents: true },
+    });
+    const scoped = scopeStoreId(actor);
+    if (!sale || (scoped && sale.storeId !== scoped)) throw new HttpError(404, "Invoice not found");
+    return ok({ configured: brevoConfigured(), balanceCents: balanceDueCents(sale) });
   } catch (err) {
     return toErrorResponse(err);
   }
@@ -34,7 +44,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const actor = await requireScopedUser();
     const { id } = await params;
-    const { to, message, reminder } = bodySchema.parse(await req.json());
+    const { to, message, reminder, depositCents } = bodySchema.parse(await req.json());
 
     const sale = await prisma.sale.findUnique({
       where: { id },
@@ -45,6 +55,14 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const balance = balanceDueCents(sale);
     if (reminder && balance <= 0) throw new HttpError(400, "This invoice has nothing left to pay.");
+
+    if (depositCents && depositCents > balance) {
+      throw new HttpError(400, `The deposit can't be more than the ${formatMoney(balance)} owed.`);
+    }
+    const deposit =
+      depositCents && depositCents < balance
+        ? { amountCents: depositCents, paidBeforeCents: sale.amountPaidCents }
+        : undefined;
 
     const company = await prisma.company.findUnique({ where: { id: "company" } });
     const storeName = sale.storeNameSnapshot || company?.name || "Chef and Beyond";
@@ -57,8 +75,9 @@ export async function POST(req: NextRequest, { params }: Params) {
       sale.totalCents - sale.amountPaidCents > 0 &&
       stripeConfigured() &&
       process.env.STRIPE_WEBHOOK_SECRET
-        ? payLinkFor(req.nextUrl.origin, sale.id)
+        ? payLinkFor(req.nextUrl.origin, sale.id, deposit)
         : undefined;
+    if (deposit && !payUrl) throw new HttpError(400, "Online payments aren't set up, so a deposit can't be requested.");
 
     const subject = reminder
       ? `Payment reminder: Invoice ${invoiceLabel(sale)} from ${storeName} (${formatMoney(balance)} due)`
@@ -82,6 +101,7 @@ export async function POST(req: NextRequest, { params }: Params) {
           logoUrl: `${req.nextUrl.origin}/logo-email.png`,
           payUrl,
           reminder,
+          depositCents: deposit?.amountCents,
           heading: reminder ? "Payment reminder" : undefined,
         }),
         attachments: [

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, ApiError } from "@/lib/client";
+import { formatMoney } from "@/lib/money";
+import { MoneyInput } from "@/components/MoneyInput";
 
 /** Emails one invoice to a customer through the server (Brevo). */
 export function SendInvoiceEmailModal({
@@ -28,6 +30,8 @@ export function SendInvoiceEmailModal({
   const endpoint = kind === "quote" ? `/api/quotes/${saleId}/email` : `/api/sales/${saleId}/email`;
   const [to, setTo] = useState(defaultTo);
   const [message, setMessage] = useState("");
+  const [balance, setBalance] = useState(0);
+  const [deposit, setDeposit] = useState(0); // 0 = ask for the whole balance
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -35,8 +39,11 @@ export function SendInvoiceEmailModal({
   const [specNote, setSpecNote] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ configured: boolean }>(endpoint)
-      .then((r) => setConfigured(r.configured))
+    api<{ configured: boolean; balanceCents?: number }>(endpoint)
+      .then((r) => {
+        setConfigured(r.configured);
+        setBalance(r.balanceCents ?? 0);
+      })
       .catch(() => setConfigured(null));
   }, [endpoint]);
 
@@ -52,6 +59,7 @@ export function SendInvoiceEmailModal({
           to: to.trim(),
           message: message.trim() || undefined,
           ...(reminder ? { reminder: true } : {}),
+          ...(deposit ? { depositCents: deposit } : {}),
           ...(kind === "quote" && specSheets ? { specSheets: true } : {}),
         }),
       });
@@ -112,6 +120,17 @@ export function SendInvoiceEmailModal({
               value={to}
               onChange={(e) => setTo(e.target.value)}
             />
+            {balance > 0 && (
+              <>
+                <label className="label mt-3">Deposit amount (optional)</label>
+                <MoneyInput cents={deposit} onCentsChange={setDeposit} placeholder="Leave blank for full balance" />
+                <p className="mt-1 text-xs text-zinc-500">
+                  {deposit > balance
+                    ? `That's more than the ${formatMoney(balance)} owed.`
+                    : `The Pay button will charge ${formatMoney(deposit || balance)} of ${formatMoney(balance)} owed.`}
+                </p>
+              </>
+            )}
             <label className="label mt-3">Message (optional)</label>
             <textarea
               className="input min-h-20"
@@ -125,7 +144,7 @@ export function SendInvoiceEmailModal({
               </button>
               <button
                 onClick={send}
-                disabled={sending || !to.trim() || configured === false}
+                disabled={sending || !to.trim() || configured === false || (balance > 0 && deposit > balance)}
                 className="btn-primary flex-1"
               >
                 {sending ? "Sending…" : reminder ? "Send reminder" : "Send"}

@@ -4,6 +4,10 @@ const COPY: Record<string, { title: string; body: string }> = {
     body: "Thank you! Your payment went through — a receipt is on its way from Stripe.",
   },
   paid: { title: "Already paid", body: "This invoice has been paid in full. Thank you!" },
+  deposit: {
+    title: "Deposit already received",
+    body: "A payment has been recorded since this link was sent. Please contact us to pay the rest.",
+  },
   cancelled: {
     title: "Payment cancelled",
     body: "No charge was made. You can use the Pay now button in your email whenever you're ready.",

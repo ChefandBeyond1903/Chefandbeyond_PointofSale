@@ -5,6 +5,12 @@ import { createHmac, timingSafeEqual } from "crypto";
 // signature proves the link was issued by us, so a saleId can't be guessed
 // into a payment page. The link itself never expires — each click opens a
 // fresh Stripe Checkout for whatever is still owed.
+//
+// A deposit link adds &a=<cents>&p=<cents already paid when it was sent>, both
+// covered by the signature so the customer can't change them. It is used up
+// once any further payment is recorded on the invoice.
+
+export type DepositRequest = { amountCents: number; paidBeforeCents: number };
 
 function secret(): string {
   const s = process.env.INVOICE_LINK_SECRET || process.env.STRIPE_SECRET_KEY;
@@ -12,17 +18,19 @@ function secret(): string {
   return s;
 }
 
-function sign(saleId: string): string {
-  return createHmac("sha256", secret()).update(`pay:${saleId}`).digest("hex").slice(0, 32);
+function sign(saleId: string, deposit?: DepositRequest): string {
+  const data = deposit ? `pay:${saleId}:${deposit.amountCents}:${deposit.paidBeforeCents}` : `pay:${saleId}`;
+  return createHmac("sha256", secret()).update(data).digest("hex").slice(0, 32);
 }
 
-export function payLinkFor(origin: string, saleId: string): string {
-  return `${origin}/api/pay/${saleId}?t=${sign(saleId)}`;
+export function payLinkFor(origin: string, saleId: string, deposit?: DepositRequest): string {
+  const extra = deposit ? `&a=${deposit.amountCents}&p=${deposit.paidBeforeCents}` : "";
+  return `${origin}/api/pay/${saleId}?t=${sign(saleId, deposit)}${extra}`;
 }
 
-export function verifyPayToken(saleId: string, token: string | null): boolean {
+export function verifyPayToken(saleId: string, token: string | null, deposit?: DepositRequest): boolean {
   if (!token) return false;
-  const a = Buffer.from(sign(saleId));
+  const a = Buffer.from(sign(saleId, deposit));
   const b = Buffer.from(token);
   return a.length === b.length && timingSafeEqual(a, b);
 }
