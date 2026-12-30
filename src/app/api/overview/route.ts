@@ -3,6 +3,7 @@ import { requireScopedRole } from "@/lib/scope";
 import { cardFeeCents } from "@/lib/money";
 import { ok, toErrorResponse } from "@/lib/api";
 import { NOT_A_PL_EXPENSE } from "@/lib/plExpenses";
+import { payrollExpenseLines } from "@/lib/plPayroll";
 
 export const dynamic = "force-dynamic";
 
@@ -241,7 +242,9 @@ export async function GET() {
     let outOfStock = 0;
     for (const p of trackedProducts) if ((invByProduct.get(p.id) ?? 0) <= 0) outOfStock += 1;
 
-    const monthExpensesCents = monthExpenseAgg._sum.amountCents ?? 0;
+    const monthPayroll = await payrollExpenseLines(startMonth, now);
+    const monthExpensesCents =
+      (monthExpenseAgg._sum.amountCents ?? 0) + monthPayroll.reduce((s, l) => s + l.amountCents, 0);
     const monthRebatesCents = monthRebateAgg._sum.amountCents ?? 0;
     const monthCardFeeCents = cardFeeCents(monthCardGrossCents);
 

@@ -5,6 +5,7 @@ import { requireScopedRole, scopeStoreId } from "@/lib/scope";
 import { cardFeeCents } from "@/lib/money";
 import { ok, toErrorResponse } from "@/lib/api";
 import { NOT_A_PL_EXPENSE } from "@/lib/plExpenses";
+import { payrollExpenseLines } from "@/lib/plPayroll";
 
 function startOfDay(d: Date): Date {
   const x = new Date(d);
@@ -212,6 +213,10 @@ export async function GET(req: NextRequest) {
       amountCents: r._sum.amountCents ?? 0,
       count: r._count._all,
     }));
+    // Payroll is admin-only and company-wide: left out when one store is picked.
+    if (user.role === "ADMIN" && !storeId) {
+      expensesByCategory.push(...(await payrollExpenseLines(from, to)));
+    }
     // Vendor rebates received in the same window and store scope — income.
     const rebateWhere: Prisma.VendorRebateWhereInput = { receivedDate: { gte: from, lte: to } };
     if (storeId) rebateWhere.storeId = storeId;
