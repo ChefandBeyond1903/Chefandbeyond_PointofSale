@@ -12,6 +12,7 @@ import { CardReaderPanel, type ReaderOption, type CardPaid } from "@/components/
 import { ManualCardPanel, manualCardAvailable } from "@/components/ManualCardPanel";
 import { ReceiptModal } from "@/components/ReceiptModal";
 import { SendInvoiceEmailModal } from "@/components/SendInvoiceEmailModal";
+import { TechSupportModal } from "@/components/TechSupportModal";
 import { RefundReceiptModal } from "@/components/RefundReceiptModal";
 import { DeliverySignature } from "@/components/DeliverySignature";
 import { WebsiteAddModal } from "@/components/WebsiteAddModal";
@@ -95,6 +96,7 @@ export function InvoiceModal({
   const [printing, setPrinting] = useState(false);
   const [emailing, setEmailing] = useState(false);
   const [reminding, setReminding] = useState(false);
+  const [supporting, setSupporting] = useState(false);
   // vendor name -> free-freight minimum (cents); 0 / missing means none.
   const [freightMins, setFreightMins] = useState<Record<string, number>>({});
 
@@ -1793,6 +1795,9 @@ export function InvoiceModal({
                     Send reminder
                   </button>
                 )}
+                <button onClick={() => setSupporting(true)} className="btn-secondary">
+                  Tech support
+                </button>
                 {isAdmin && (
                   <button
                     onClick={async () => {
@@ -1889,6 +1894,8 @@ export function InvoiceModal({
           onClose={() => setReminding(false)}
         />
       )}
+
+      {supporting && sale && <TechSupportModal saleId={sale.id} onClose={() => setSupporting(false)} />}
 
       {printing && sale && (
         <ReceiptModal sale={sale} onClose={() => setPrinting(false)} />
