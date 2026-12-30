@@ -45,7 +45,7 @@ export function PayrollView() {
         ))}
       </div>
       {tab === "runs" && <RunsPanel companyName={companyName} />}
-      {tab === "employees" && <EmployeesPanel />}
+      {tab === "employees" && <EmployeesPanel companyName={companyName} />}
       {tab === "quarterly" && <QuarterlyPanel />}
       {tab === "settings" && <SettingsPanel />}
     </div>

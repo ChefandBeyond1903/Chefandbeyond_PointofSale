@@ -38,7 +38,7 @@ export type PrintRun = {
 const hrs = (x100: number) => (x100 / 100).toFixed(2);
 
 /** This calendar year's totals for one employee, up to and including this run. */
-function ytdFor(history: PrintRun[], run: PrintRun, employeeId: string): Ytd {
+export function ytdFor(history: PrintRun[], run: PrintRun, employeeId: string): Ytd {
   const t = { grossCents: 0, fedWithholdingCents: 0, ssEmployeeCents: 0, medicareCents: 0, netPayCents: 0 };
   for (const r of history) {
     if (r.payDate.slice(0, 4) !== run.payDate.slice(0, 4) || r.payDate > run.payDate) continue;
@@ -156,57 +156,16 @@ export function PayrollPrintModal({
             </div>
           ) : (
           <div id="receipt" className="receipt-full text-sm">
-            {shown.map((e) => {
-              const ytd = ytdFor(history, run, e.employeeId);
-              const deductions =
-                e.fedWithholdingCents + e.ssEmployeeCents + e.medicareEmployeeCents + e.addlMedicareCents;
-              return (
-                <div key={e.id} className="mb-8 border-b border-dashed border-zinc-300 pb-6 [break-after:page]">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h2 className="text-lg font-bold">{companyName}</h2>
-                      <p className="text-zinc-500">Pay stub</p>
-                    </div>
-                    <div className="text-right text-xs text-zinc-600">
-                      <p>
-                        Pay period {formatDateOnly(run.periodStart)} – {formatDateOnly(run.periodEnd)}
-                      </p>
-                      <p>Pay date {formatDateOnly(run.payDate)}</p>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-base font-semibold">{e.nameSnapshot}</p>
-                  <p className="text-xs text-zinc-500">
-                    {e.payType === "SALARY"
-                      ? `Salary — ${formatMoney(e.rateCents)} per pay period`
-                      : `Hourly — ${formatMoney(e.rateCents)}/hr · ${hrs(e.regularHoursX100)} regular` +
-                        (e.overtimeHoursX100 ? ` + ${hrs(e.overtimeHoursX100)} overtime (1.5×)` : "")}
-                  </p>
-                  <table className="mt-3 w-full">
-                    <tbody>
-                      <Line label="Gross pay" value={e.grossCents} bold />
-                      <Line label="Federal income tax" value={-e.fedWithholdingCents} />
-                      <Line label="Social Security (6.2%)" value={-e.ssEmployeeCents} />
-                      <Line label="Medicare (1.45%)" value={-e.medicareEmployeeCents} />
-                      {e.addlMedicareCents > 0 && (
-                        <Line label="Additional Medicare (0.9%)" value={-e.addlMedicareCents} />
-                      )}
-                      <Line label="Total deductions" value={-deductions} />
-                      <Line label="Net pay" value={e.netPayCents} bold top />
-                    </tbody>
-                  </table>
-                  <p className="mt-2 text-xs text-zinc-600">
-                    Year to date: gross {formatMoney(ytd.grossCents)} · federal tax {formatMoney(ytd.fedWithholdingCents)} ·
-                    Social Security {formatMoney(ytd.ssEmployeeCents)} · Medicare {formatMoney(ytd.medicareCents)} · net{" "}
-                    {formatMoney(ytd.netPayCents)}
-                  </p>
-                  <p className="mt-3 text-[11px] text-zinc-400">
-                    Tennessee has no state income tax on wages. Employer contributions (matching Social
-                    Security and Medicare, unemployment) are paid by the company and are not deducted from
-                    your pay.
-                  </p>
-                </div>
-              );
-            })}
+            {shown.map((e) => (
+              <PayStub
+                key={e.id}
+                run={run}
+                entry={e}
+                ytd={ytdFor(history, run, e.employeeId)}
+                companyName={companyName}
+                className="[break-after:page]"
+              />
+            ))}
 
             {!who && (
             <div>
@@ -277,6 +236,65 @@ export function PayrollPrintModal({
       </div>
     </div>,
     document.body,
+  );
+}
+
+export function PayStub({
+  run,
+  entry: e,
+  ytd,
+  companyName,
+  className,
+}: {
+  run: PrintRun;
+  entry: PrintEntry;
+  ytd: Ytd;
+  companyName: string;
+  className: string;
+}) {
+  const deductions = e.fedWithholdingCents + e.ssEmployeeCents + e.medicareEmployeeCents + e.addlMedicareCents;
+  return (
+    <div className={`mb-8 border-b border-dashed border-zinc-300 pb-6 ${className}`}>
+      <div className="flex items-start justify-between">
+        <div>
+          <h2 className="text-lg font-bold">{companyName}</h2>
+          <p className="text-zinc-500">Pay stub</p>
+        </div>
+        <div className="text-right text-xs text-zinc-600">
+          <p>
+            Pay period {formatDateOnly(run.periodStart)} – {formatDateOnly(run.periodEnd)}
+          </p>
+          <p>Pay date {formatDateOnly(run.payDate)}</p>
+        </div>
+      </div>
+      <p className="mt-3 text-base font-semibold">{e.nameSnapshot}</p>
+      <p className="text-xs text-zinc-500">
+        {e.payType === "SALARY"
+          ? `Salary — ${formatMoney(e.rateCents)} per pay period`
+          : `Hourly — ${formatMoney(e.rateCents)}/hr · ${hrs(e.regularHoursX100)} regular` +
+            (e.overtimeHoursX100 ? ` + ${hrs(e.overtimeHoursX100)} overtime (1.5×)` : "")}
+      </p>
+      <table className="mt-3 w-full">
+        <tbody>
+          <Line label="Gross pay" value={e.grossCents} bold />
+          <Line label="Federal income tax" value={-e.fedWithholdingCents} />
+          <Line label="Social Security (6.2%)" value={-e.ssEmployeeCents} />
+          <Line label="Medicare (1.45%)" value={-e.medicareEmployeeCents} />
+          {e.addlMedicareCents > 0 && <Line label="Additional Medicare (0.9%)" value={-e.addlMedicareCents} />}
+          <Line label="Total deductions" value={-deductions} />
+          <Line label="Net pay" value={e.netPayCents} bold top />
+        </tbody>
+      </table>
+      <p className="mt-2 text-xs text-zinc-600">
+        Year to date: gross {formatMoney(ytd.grossCents)} · federal tax {formatMoney(ytd.fedWithholdingCents)} · Social
+        Security {formatMoney(ytd.ssEmployeeCents)} · Medicare {formatMoney(ytd.medicareCents)} · net{" "}
+        {formatMoney(ytd.netPayCents)}
+      </p>
+      <p className="mt-3 text-[11px] text-zinc-400">
+        Tennessee has no state income tax on wages. Employer contributions (matching Social Security and Medicare,
+        unemployment) are paid by the company and are not deducted from your pay.
+      </p>
+    </div>
   );
 }
 

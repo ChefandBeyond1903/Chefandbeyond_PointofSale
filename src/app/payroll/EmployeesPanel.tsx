@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, describeApiError } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
 import { MoneyInput } from "@/components/MoneyInput";
+import { StubHistoryModal } from "./StubHistoryModal";
 
 export type EmployeeDoc = { id: string; kind: string; fileName: string; createdAt: string };
 
@@ -67,11 +68,12 @@ const KIND_LABEL: Record<string, string> = {
   OTHER: "Other",
 };
 
-export function EmployeesPanel({ onChanged }: { onChanged?: () => void }) {
+export function EmployeesPanel({ companyName, onChanged }: { companyName: string; onChanged?: () => void }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Employee | null>(null);
+  const [stubsFor, setStubsFor] = useState<Employee | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -145,6 +147,9 @@ export function EmployeesPanel({ onChanged }: { onChanged?: () => void }) {
                       : "—"}
                   </td>
                   <td className="px-4 py-2 text-right">
+                    <button className="btn-ghost text-xs" onClick={() => setStubsFor(e)}>
+                      Pay stubs
+                    </button>
                     <button className="btn-ghost text-xs" onClick={() => setDraft(e)}>
                       Edit
                     </button>
@@ -155,6 +160,9 @@ export function EmployeesPanel({ onChanged }: { onChanged?: () => void }) {
           </tbody>
         </table>
       </div>
+      {stubsFor && (
+        <StubHistoryModal employee={stubsFor} companyName={companyName} onClose={() => setStubsFor(null)} />
+      )}
       {draft && (
         <EmployeeModal
           initial={draft}
