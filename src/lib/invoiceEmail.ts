@@ -98,8 +98,10 @@ export function buildInvoiceEmailHtml(opts: {
   heading?: string;
   /** Render a quote instead of an invoice: estimated total, valid-until, no balance / pay button. */
   quote?: { validUntil: Date; finePrint: string };
+  /** Word it as a payment reminder for an open invoice. */
+  reminder?: boolean;
 }): string {
-  const { sale, company, message, logoUrl, payUrl, heading, quote } = opts;
+  const { sale, company, message, logoUrl, payUrl, heading, quote, reminder } = opts;
   const isQuote = !!quote;
   const storeName = sale.storeNameSnapshot || company?.name || "Chef and Beyond";
   const address = sale.storeAddressSnapshot || company?.address || "";
@@ -166,6 +168,8 @@ export function buildInvoiceEmailHtml(opts: {
 
   const intro = isQuote
     ? `Please find your detailed quote attached to this email for your review. Prices are valid for 30 days from the date of the quote.`
+    : owing && reminder
+    ? `This is a friendly reminder that this invoice is still open. A copy is attached to this email. If you have already sent your payment, thank you, and please disregard this message.`
     : owing
     ? `Please find the detailed invoice attached to this email for your review. We kindly request your prompt attention to settle this invoice by the due date shown above.`
     : `Please find your invoice attached to this email for your records. Thank you for your payment!`;

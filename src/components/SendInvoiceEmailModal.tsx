@@ -12,6 +12,7 @@ export function SendInvoiceEmailModal({
   onClose,
   kind = "invoice",
   specSheets = false,
+  reminder = false,
 }: {
   /** The sale's id — or the quote's id when kind is "quote". */
   saleId: string;
@@ -21,6 +22,8 @@ export function SendInvoiceEmailModal({
   kind?: "invoice" | "quote";
   /** Quote only: append each item's spec sheet from chefandbeyond.com. */
   specSheets?: boolean;
+  /** Invoice only: send it worded as a payment reminder. */
+  reminder?: boolean;
 }) {
   const endpoint = kind === "quote" ? `/api/quotes/${saleId}/email` : `/api/sales/${saleId}/email`;
   const [to, setTo] = useState(defaultTo);
@@ -48,6 +51,7 @@ export function SendInvoiceEmailModal({
         body: JSON.stringify({
           to: to.trim(),
           message: message.trim() || undefined,
+          ...(reminder ? { reminder: true } : {}),
           ...(kind === "quote" && specSheets ? { specSheets: true } : {}),
         }),
       });
@@ -78,7 +82,9 @@ export function SendInvoiceEmailModal({
       }}
     >
       <div className="card w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="mb-3 text-base font-semibold">Email {kind} {label}</h2>
+        <h2 className="mb-3 text-base font-semibold">
+          {reminder ? "Payment reminder for" : "Email"} {kind} {label}
+        </h2>
         {sent ? (
           <>
             <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
@@ -122,7 +128,7 @@ export function SendInvoiceEmailModal({
                 disabled={sending || !to.trim() || configured === false}
                 className="btn-primary flex-1"
               >
-                {sending ? "Sending…" : "Send"}
+                {sending ? "Sending…" : reminder ? "Send reminder" : "Send"}
               </button>
             </div>
           </>

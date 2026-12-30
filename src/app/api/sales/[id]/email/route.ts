@@ -5,16 +5,18 @@ import { HttpError } from "@/lib/auth";
 import { requireScopedUser, scopeStoreId } from "@/lib/scope";
 import { ok, toErrorResponse } from "@/lib/api";
 import { sendBrevoEmail, brevoConfigured } from "@/lib/brevo";
-import { buildInvoiceEmailHtml, invoiceLabel } from "@/lib/invoiceEmail";
+import { balanceDueCents, buildInvoiceEmailHtml, invoiceLabel } from "@/lib/invoiceEmail";
 import { buildInvoicePdf } from "@/lib/invoicePdf";
 import { payLinkFor } from "@/lib/payLink";
 import { stripeConfigured } from "@/lib/stripe";
+import { formatMoney } from "@/lib/money";
 
 type Params = { params: Promise<{ id: string }> };
 
 const bodySchema = z.object({
   to: z.string().trim().email("Enter a valid email address"),
   message: z.string().trim().max(2000).optional(),
+  reminder: z.boolean().optional(),
 });
 
 // Whether outgoing email is set up — lets the UI say so before anyone tries.
@@ -32,7 +34,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const actor = await requireScopedUser();
     const { id } = await params;
-    const { to, message } = bodySchema.parse(await req.json());
+    const { to, message, reminder } = bodySchema.parse(await req.json());
 
     const sale = await prisma.sale.findUnique({
       where: { id },
@@ -40,6 +42,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     const scoped = scopeStoreId(actor);
     if (!sale || (scoped && sale.storeId !== scoped)) throw new HttpError(404, "Invoice not found");
+
+    const balance = balanceDueCents(sale);
+    if (reminder && balance <= 0) throw new HttpError(400, "This invoice has nothing left to pay.");
 
     const company = await prisma.company.findUnique({ where: { id: "company" } });
     const storeName = sale.storeNameSnapshot || company?.name || "Chef and Beyond";
@@ -55,7 +60,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         ? payLinkFor(req.nextUrl.origin, sale.id)
         : undefined;
 
-    const subject =`Invoice ${invoiceLabel(sale)} from ${storeName}`;
+    const subject = reminder
+      ? `Payment reminder: Invoice ${invoiceLabel(sale)} from ${storeName} (${formatMoney(balance)} due)`
+      : `Invoice ${invoiceLabel(sale)} from ${storeName}`;
     // Log every attempt (sent or failed) — a logging hiccup never blocks or
     // hides the email itself.
     const log = (status: "SENT" | "FAILED", error = "") =>
@@ -74,6 +81,8 @@ export async function POST(req: NextRequest, { params }: Params) {
           message,
           logoUrl: `${req.nextUrl.origin}/logo-email.png`,
           payUrl,
+          reminder,
+          heading: reminder ? "Payment reminder" : undefined,
         }),
         attachments: [
           {

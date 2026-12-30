@@ -94,6 +94,7 @@ export function InvoiceModal({
   } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const [reminding, setReminding] = useState(false);
   // vendor name -> free-freight minimum (cents); 0 / missing means none.
   const [freightMins, setFreightMins] = useState<Record<string, number>>({});
 
@@ -1787,6 +1788,11 @@ export function InvoiceModal({
                 >
                   Email
                 </button>
+                {sale.status === "INVOICED" && sale.totalCents > (sale.amountPaidCents ?? 0) && (
+                  <button onClick={() => setReminding(true)} className="btn-secondary">
+                    Send reminder
+                  </button>
+                )}
                 {isAdmin && (
                   <button
                     onClick={async () => {
@@ -1871,6 +1877,16 @@ export function InvoiceModal({
           label={sale.websiteOrderNumber || `#${sale.number}`}
           defaultTo={sale.customerEmailSnapshot ?? ""}
           onClose={() => setEmailing(false)}
+        />
+      )}
+
+      {reminding && sale && (
+        <SendInvoiceEmailModal
+          saleId={sale.id}
+          label={sale.websiteOrderNumber || `#${sale.number}`}
+          defaultTo={sale.customerEmailSnapshot ?? ""}
+          reminder
+          onClose={() => setReminding(false)}
         />
       )}
 
