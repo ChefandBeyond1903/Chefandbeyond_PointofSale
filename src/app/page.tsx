@@ -11,7 +11,7 @@ import { ManualCardPanel, manualCardAvailable } from "@/components/ManualCardPan
 import { PercentInput } from "@/components/PercentInput";
 import { ReceiptModal } from "@/components/ReceiptModal";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
-import { AddonPrompt, useProductAddons, type AddonOffer } from "@/components/AddonPrompt";
+import { AddonPrompt, useProductAddons, useUsedWarrantyProduct, usedWarrantyOffer, type AddonOffer } from "@/components/AddonPrompt";
 import { WebsiteCatalogResults } from "@/components/WebsiteCatalogResults";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { dueDateFromTerms } from "@/lib/terms";
@@ -136,6 +136,7 @@ export default function RegisterPage() {
   const [allProducts, setAllProducts] = useState<Product[] | null>(null);
   // "Also sell the gas hose?" — add-ons suggested when equipment is added to the sale.
   const addonMap = useProductAddons();
+  const usedWarranty = useUsedWarrantyProduct();
   const [addonPrompt, setAddonPrompt] = useState<{ equipment: Product; offers: AddonOffer[] } | null>(null);
   const [searchHits, setSearchHits] = useState<Product[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -979,6 +980,9 @@ export default function RegisterPage() {
     });
     // Offer this product's add-ons (skipping any already on the sale).
     const offers = (addonMap.get(product.id) ?? []).filter((o) => !cart.some((l) => l.product.id === o.product.id));
+    // Used / consignment equipment: also offer the 30-day warranty (6% of its price).
+    const w = usedWarrantyOffer(usedWarranty, product, product.priceCents);
+    if (w) offers.push(w);
     if (offers.length) setAddonPrompt({ equipment: product, offers });
   }
 
@@ -986,7 +990,12 @@ export default function RegisterPage() {
     setCart((cur) => {
       const next = [...cur];
       for (const o of picked) {
-        if (next.some((l) => l.product.id === o.product.id)) continue;
+        const at = next.findIndex((l) => l.product.id === o.product.id);
+        if (at >= 0) {
+          // A second used item's warranty adds to the one warranty line.
+          if (o.warranty) next[at] = { ...next[at], unitPriceCents: next[at].unitPriceCents + o.priceCents };
+          continue;
+        }
         next.push({
           product: o.product,
           quantity: 1,

@@ -3,9 +3,44 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { formatMoney } from "@/lib/money";
+import { isUsedWarrantyCategory, usedWarrantyCents } from "@/lib/usedWarranty";
 import type { Product } from "@/lib/types";
 
-export type AddonOffer = { productId: string; priceCents: number; product: Product };
+export type AddonOffer = {
+  productId: string;
+  priceCents: number;
+  product: Product;
+  /** The 30-day used-equipment warranty (6% of the item's price), not a catalog add-on. */
+  warranty?: boolean;
+};
+
+/** The "30 Day Warranty for Used Equipment" product, loaded once (null if not set up). */
+export function useUsedWarrantyProduct(): Product | null {
+  const [p, setP] = useState<Product | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api<{ product: Product | null }>("/api/used-warranty")
+      .then((r) => alive && setP(r.product))
+      .catch(() => {
+        /* the warranty offer is optional */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return p;
+}
+
+/** The warranty offer for a used / consignment item sold at `unitPriceCents`, or null. */
+export function usedWarrantyOffer(
+  warranty: Product | null,
+  item: { id: string; category?: { name: string } | null },
+  unitPriceCents: number,
+): AddonOffer | null {
+  if (!warranty || item.id === warranty.id || !isUsedWarrantyCategory(item.category?.name)) return null;
+  const priceCents = usedWarrantyCents(unitPriceCents);
+  return priceCents > 0 ? { productId: item.id, priceCents, product: warranty, warranty: true } : null;
+}
 
 /** Every "sell this with that" pairing, loaded once: equipment productId → its add-on offers. */
 export function useProductAddons(): Map<string, AddonOffer[]> {
@@ -54,11 +89,17 @@ export function AddonPrompt({
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center bg-black/40 p-4">
       <div className="card w-full max-w-md p-5">
-        <h2 className="text-lg font-semibold">Also sell with {equipmentName}?</h2>
-        <p className="mt-1 text-sm text-zinc-500">Suggested add-on{offers.length > 1 ? "s" : ""} at a special price:</p>
+        <h2 className="text-lg font-semibold">
+          {offers.every((o) => o.warranty) ? "30-day warranty?" : `Also sell with ${equipmentName}?`}
+        </h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          {offers.every((o) => o.warranty)
+            ? `Does the customer want a 30-day warranty on ${equipmentName}? It's 6% of the selling price.`
+            : `Suggested add-on${offers.length > 1 ? "s" : ""} at a special price:`}
+        </p>
         <ul className="mt-3 divide-y divide-zinc-100 rounded-lg border border-zinc-200">
           {offers.map((o) => {
-            const save = o.product.priceCents - o.priceCents;
+            const save = o.warranty ? 0 : o.product.priceCents - o.priceCents;
             return (
               <li key={o.product.id}>
                 <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5">
@@ -70,7 +111,11 @@ export function AddonPrompt({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{o.product.name}</span>
-                    {o.product.modelNumber && <span className="text-xs text-zinc-500">{o.product.modelNumber}</span>}
+                    {o.warranty ? (
+                      <span className="text-xs text-zinc-500">6% of the selling price</span>
+                    ) : (
+                      o.product.modelNumber && <span className="text-xs text-zinc-500">{o.product.modelNumber}</span>
+                    )}
                   </span>
                   <span className="text-right">
                     <span className="block text-sm font-semibold text-emerald-700">{formatMoney(o.priceCents)}</span>

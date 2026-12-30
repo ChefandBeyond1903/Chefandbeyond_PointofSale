@@ -12,7 +12,7 @@ import { splitSerials, joinSerials, tracksSerials } from "@/lib/serials";
 import { MoneyInput } from "@/components/MoneyInput";
 import { PercentInput } from "@/components/PercentInput";
 import { QuickAddProductModal } from "@/components/QuickAddProductModal";
-import { AddonPrompt, useProductAddons, type AddonOffer } from "@/components/AddonPrompt";
+import { AddonPrompt, useProductAddons, useUsedWarrantyProduct, usedWarrantyOffer, type AddonOffer } from "@/components/AddonPrompt";
 import { WebsiteAddModal } from "@/components/WebsiteAddModal";
 import { WebsiteHitList } from "@/components/WebsiteHitList";
 import { ReceiptModal } from "@/components/ReceiptModal";
@@ -176,6 +176,7 @@ export function InvoiceForm({
   const [dupMatch, setDupMatch] = useState<Customer | null>(null);
   // "Also sell the gas hose?" — add-ons suggested when equipment is picked onto a line.
   const addonMap = useProductAddons();
+  const usedWarranty = useUsedWarrantyProduct();
   const [addonPrompt, setAddonPrompt] = useState<{ name: string; offers: AddonOffer[] } | null>(null);
   const dupResolver = useRef<((c: "location" | "separate" | "cancel") => void) | null>(null);
   const separateOkKey = useRef("");
@@ -463,6 +464,10 @@ export function InvoiceForm({
   /** Offer a just-picked product's add-ons (skipping ones already on the invoice). */
   function offerAddons(productId: string, name: string) {
     const offers = (addonMap.get(productId) ?? []).filter((o) => !lines.some((l) => l.productId === o.product.id));
+    // Used / consignment equipment: also offer the 30-day warranty (6% of its price).
+    const item = products.find((p) => p.id === productId);
+    const w = item ? usedWarrantyOffer(usedWarranty, item, item.priceCents) : null;
+    if (w) offers.push(w);
     if (offers.length) setAddonPrompt({ name, offers });
   }
 
@@ -470,7 +475,12 @@ export function InvoiceForm({
     setLines((rows) => {
       const next = [...rows];
       for (const o of picked) {
-        if (next.some((l) => l.productId === o.product.id)) continue;
+        const at = next.findIndex((l) => l.productId === o.product.id);
+        if (at >= 0) {
+          // A second used item's warranty adds to the one warranty line.
+          if (o.warranty) next[at] = { ...next[at], unitPriceCents: next[at].unitPriceCents + o.priceCents };
+          continue;
+        }
         const fresh: Line = {
           ...blankLine(),
           productId: o.product.id,
