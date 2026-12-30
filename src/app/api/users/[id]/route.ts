@@ -105,38 +105,26 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     const { id } = await params;
     if (id === actor.id) throw new HttpError(400, "You cannot delete your own account");
 
-    const target = await prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        authId: true,
-        _count: {
-          select: {
-            sales: true,
-            salesCredited: true,
-            shifts: true,
-            purchaseOrders: true,
-            bills: true,
-            heldSales: true,
-          },
-        },
-      },
-    });
+    const target = await prisma.user.findUnique({ where: { id }, select: { authId: true } });
     if (!target) throw new HttpError(404, "User not found");
 
-    const c = target._count;
-    const activity =
-      c.sales + c.salesCredited + c.shifts + c.purchaseOrders + c.bills + c.heldSales;
-    if (activity > 0) {
+    // The database refuses to delete anyone a record still points to (sales,
+    // quotes, expenses, payments, …). Both steps run together, so a refusal
+    // leaves the account untouched.
+    try {
+      await prisma.$transaction([
+        // Detach any staff rows this account created so they don't block it.
+        prisma.user.updateMany({ where: { createdById: id }, data: { createdById: null } }),
+        prisma.user.delete({ where: { id } }),
+      ]);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code !== "P2003" && code !== "P2014") throw err;
       throw new HttpError(
         409,
         "This staff member has sales or other activity on record. Deactivate them instead.",
       );
     }
-
-    // Detach any staff rows this account created so the FK doesn't block delete.
-    await prisma.user.updateMany({ where: { createdById: id }, data: { createdById: null } });
-    await prisma.user.delete({ where: { id } });
 
     // Drop the Supabase login too, so the email can be reused later.
     if (target.authId) {
