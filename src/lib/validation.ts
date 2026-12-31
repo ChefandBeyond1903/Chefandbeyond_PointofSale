@@ -1,3 +1,4 @@
+import { cleanWebsiteOrderNumber } from "@/lib/websiteOrderNumber";
 import { z } from "zod";
 
 // A payment method code: one of the built-in four (CASH/CARD/CHECK/CREDIT) or
@@ -374,7 +375,7 @@ export const saleCreateSchema = z.object({
   // already assigned — free text, since these often start with letters — and/
   // or backdate it to when that website order actually happened (these are
   // often entered days or weeks later).
-  websiteOrderNumber: z.string().trim().max(120).optional(),
+  websiteOrderNumber: z.string().trim().max(120).transform(cleanWebsiteOrderNumber).optional(),
   saleDate: z.string().trim().optional(),
   // ADMIN only: set this invoice's number directly instead of auto-numbering
   // the next one — for entering a historical invoice (e.g. migrated from

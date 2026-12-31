@@ -1,3 +1,4 @@
+import { cleanWebsiteOrderNumber } from "@/lib/websiteOrderNumber";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -11,7 +12,7 @@ const WEBSITE_STORE = "Chef and Beyond - Website";
 const orderSchema = z.object({
   // The website's own order number — the idempotency key: sending the same one
   // twice returns the existing invoice instead of creating a second.
-  orderNumber: z.string().trim().min(1).max(120),
+  orderNumber: z.string().trim().min(1).max(120).transform(cleanWebsiteOrderNumber),
   // When the order was placed (ISO date or datetime). Defaults to now.
   orderDate: z.string().trim().optional(),
   customer: z.object({

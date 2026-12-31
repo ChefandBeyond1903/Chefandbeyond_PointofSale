@@ -1,3 +1,4 @@
+import { cleanWebsiteOrderNumber } from "@/lib/websiteOrderNumber";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +25,7 @@ const poSchema = z.object({
   messageToVendor: z.string().trim().max(2000).default(""),
   memo: z.string().trim().max(2000).default(""),
   // The website order this PO fulfils (its order number), to link it to that invoice.
-  orderNumber: z.string().trim().max(120).optional(),
+  orderNumber: z.string().trim().max(120).transform(cleanWebsiteOrderNumber).optional(),
   shippingCents: z.number().int().min(0).default(0),
   dropShipFeeCents: z.number().int().min(0).default(0),
   taxCents: z.number().int().min(0).default(0),
